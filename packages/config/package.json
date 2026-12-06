@@ -1,0 +1,20 @@
+{
+  "name": "@cinefolify/config",
+  "version": "0.0.0",
+  "private": true,
+  "main": "index.js",
+  "files": [
+    "tsconfig",
+    "eslint",
+    "tailwind"
+  ],
+  "scripts": {
+    "lint": "eslint . --ext .js,.json --max-warnings 0"
+  },
+  "devDependencies": {
+    "eslint": "^8.56.0",
+    "typescript": "^5.3.3",
+    "autoprefixer": "^10.4.17",
+    "tailwindcss": "^3.4.0"
+  }
+}

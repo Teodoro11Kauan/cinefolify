@@ -1,0 +1,15 @@
+{
+  "extends": "../../packages/config/tsconfig/tauri.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"],
+      "@cinefolify/api/*": ["../../packages/api/src/*"],
+      "@cinefolify/core/*": ["../../packages/core/src/*"],
+      "@cinefolify/ui/*": ["../../packages/ui/src/*"],
+      "@cinefolify/config/*": ["../../packages/config/*"]
+    }
+  },
+  "include": ["src/**/*", "vite.config.ts"],
+  "exclude": ["node_modules", "dist", "src-tauri"]
+}

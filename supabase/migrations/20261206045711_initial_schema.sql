@@ -225,28 +225,6 @@ CREATE INDEX idx_follows_follower ON follows(follower_id);
 CREATE INDEX idx_follows_following ON follows(following_id);
 
 -- ----------------------------------------------------------------------------
--- LIKES (Reviews, Theories, Comments)
--- ----------------------------------------------------------------------------
-CREATE TABLE likes (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
-  review_id UUID REFERENCES reviews(id) ON DELETE CASCADE,
-  theory_id UUID REFERENCES theories(id) ON DELETE CASCADE,
-  comment_id UUID REFERENCES comments(id) ON DELETE CASCADE,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
-  CONSTRAINT one_target CHECK (
-    (review_id IS NOT NULL)::int +
-    (theory_id IS NOT NULL)::int +
-    (comment_id IS NOT NULL)::int = 1
-  )
-);
-
-CREATE INDEX idx_likes_user ON likes(user_id);
-CREATE INDEX idx_likes_review ON likes(review_id);
-CREATE INDEX idx_likes_theory ON likes(theory_id);
-CREATE INDEX idx_likes_comment ON likes(comment_id);
-
--- ----------------------------------------------------------------------------
 -- COMMENTS (Reviews, Theories)
 -- ----------------------------------------------------------------------------
 CREATE TABLE comments (
@@ -274,6 +252,28 @@ CREATE TRIGGER update_comments_updated_at BEFORE UPDATE ON comments
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
 -- ----------------------------------------------------------------------------
+-- LIKES (Reviews, Theories, Comments)
+-- ----------------------------------------------------------------------------
+CREATE TABLE likes (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  review_id UUID REFERENCES reviews(id) ON DELETE CASCADE,
+  theory_id UUID REFERENCES theories(id) ON DELETE CASCADE,
+  comment_id UUID REFERENCES comments(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  CONSTRAINT one_target CHECK (
+    (review_id IS NOT NULL)::int +
+    (theory_id IS NOT NULL)::int +
+    (comment_id IS NOT NULL)::int = 1
+  )
+);
+
+CREATE INDEX idx_likes_user ON likes(user_id);
+CREATE INDEX idx_likes_review ON likes(review_id);
+CREATE INDEX idx_likes_theory ON likes(theory_id);
+CREATE INDEX idx_likes_comment ON likes(comment_id);
+
+-- ----------------------------------------------------------------------------
 -- NOTIFICATIONS
 -- ----------------------------------------------------------------------------
 CREATE TABLE notifications (
@@ -284,7 +284,7 @@ CREATE TABLE notifications (
   review_id UUID REFERENCES reviews(id) ON DELETE CASCADE,
   theory_id UUID REFERENCES theories(id) ON DELETE CASCADE,
   comment_id UUID REFERENCES comments(id) ON DELETE CASCADE,
-  follow_id UUID REFERENCES follows(follower_id) ON DELETE CASCADE,
+  follow_id UUID, -- follower_id from follows (composite PK, no direct FK)
   read_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -390,7 +390,7 @@ INSERT INTO rating_criteria (user_id, name, description, icon, color, weight, is
   (NULL, 'Efeitos Visuais', 'VFX, CGI, efeitos práticos', 'sparkles', '#D49A6A', 1.0, TRUE, 8);
 
 -- ============================================================================
--- TRIGGERS FOR AGGREGATES (Optional - can be moved to Edge Functions)
+-- TRIGGERS FOR AGGREGATES
 -- ============================================================================
 
 -- Update review counts on like
@@ -406,9 +406,14 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER trigger_update_review_likes
-  AFTER INSERT OR DELETE ON likes
-  FOR EACH ROW WHEN (NEW.review_id IS NOT NULL OR OLD.review_id IS NOT NULL)
+CREATE TRIGGER trigger_update_review_likes_insert
+  AFTER INSERT ON likes
+  FOR EACH ROW WHEN (NEW.review_id IS NOT NULL)
+  EXECUTE FUNCTION update_review_likes_count();
+
+CREATE TRIGGER trigger_update_review_likes_delete
+  AFTER DELETE ON likes
+  FOR EACH ROW WHEN (OLD.review_id IS NOT NULL)
   EXECUTE FUNCTION update_review_likes_count();
 
 -- Update theory likes count
@@ -424,9 +429,14 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER trigger_update_theory_likes
-  AFTER INSERT OR DELETE ON likes
-  FOR EACH ROW WHEN (NEW.theory_id IS NOT NULL OR OLD.theory_id IS NOT NULL)
+CREATE TRIGGER trigger_update_theory_likes_insert
+  AFTER INSERT ON likes
+  FOR EACH ROW WHEN (NEW.theory_id IS NOT NULL)
+  EXECUTE FUNCTION update_theory_likes_count();
+
+CREATE TRIGGER trigger_update_theory_likes_delete
+  AFTER DELETE ON likes
+  FOR EACH ROW WHEN (OLD.theory_id IS NOT NULL)
   EXECUTE FUNCTION update_theory_likes_count();
 
 -- Update comment counts on review/theory
