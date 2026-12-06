@@ -1,0 +1,472 @@
+---
+tipo: documento
+atualizado: 2026-12-06
+tags: [cinefolify, adr, decisoes, arquitetura]
+---
+
+# Cinefolify — Architecture Decision Records (ADRs)
+
+> Formato: **Título** → **Contexto** → **Decisão** → **Consequências** → **Alternativas Consideradas**
+
+---
+
+## ADR-001: Monorepo com pnpm Workspaces
+
+**Data:** 2026-12-06  
+**Status:** Aceito
+
+### Contexto
+Precisamos compartilhar código entre: app mobile (Expo), app desktop (Tauri), web (Expo Web), packages UI, core, API, config.
+
+### Decisão
+Usar **pnpm workspaces** com estrutura:
+```
+cinefolify/
+├── apps/mobile, apps/desktop, apps/web
+├── packages/ui, packages/core, packages/api, packages/config
+├── supabase/
+└── package.json (root)
+```
+
+### Consequências
+- ✅ Install único (`pnpm install` na raiz)
+- ✅ Hoisting eficiente, disk space otimizado
+- ✅ Versionamento sincronizado de deps compartilhadas
+- ✅ `pnpm --filter <pkg> <cmd>` para comandos por package
+- ⚠️ Curva de aprendizado p/ quem não conhece pnpm
+- ⚠️ Turbo/Nx não necessários agora (complexidade extra)
+
+### Alternativas
+- **Nx/Turbo** — overkill para 4-5 packages
+- **Yarn Workspaces** — mais lento, hoisting menos eficiente
+- **Repos separados** — duplicação de config, versionamento doloroso
+
+---
+
+## ADR-002: Expo Router v3 (File-based Routing)
+
+**Data:** 2026-12-06  
+**Status:** Aceito
+
+### Contexto
+Precisamos de roteamento unificado iOS/Android/Web com deep linking, tabs, stack, modals, auth flow.
+
+### Decisão
+**Expo Router v3** (baseado em Next.js App Router) — arquivo = rota.
+
+```
+apps/mobile/app/
+├── (auth)/login.tsx, register.tsx
+├── (tabs)/
+│   ├── _layout.tsx
+│   ├── index.tsx (Home/Feed)
+│   ├── search.tsx
+│   ├── lists.tsx
+│   └── profile.tsx
+├── title/[id].tsx
+├── title/[id]/review.tsx
+├── title/[id]/theory.tsx
+├── settings.tsx
+└── _layout.tsx (root)
+```
+
+### Consequências
+- ✅ Type-safe routes (`href={/title/${id}}` validado em compile time)
+- ✅ Shared code Web/Native (mesmo router)
+- ✅ Deep linking nativo (`cinefolify://title/123`)
+- ✅ Static rendering para Web (SEO, performance)
+- ✅ Auth patterns built-in (layout groups `(auth)`, `(tabs)`)
+- ⚠️ Migração de React Navigation v6 requer atenção
+
+### Alternativas
+- **React Navigation v6** — manual, sem type-safety de rotas, web limitado
+- **Next.js + Capacitor** — dois codebases (web vs native)
+- **Remix + React Native** — experimental, pouco suporte
+
+---
+
+## ADR-003: Supabase como Backend (BaaS)
+
+**Data:** 2026-12-06  
+**Status:** Aceito
+
+### Contexto
+Precisamos: Auth (email + Google), Postgres, Realtime, Storage, Edge Functions, Row Level Security. Open source, self-hostable.
+
+### Decisão
+**Supabase** — Postgres gerenciado + ferramentas integradas.
+
+### Consequências
+- ✅ SQL nativo (powerful queries, indexes, triggers, functions)
+- ✅ Auth completo (OAuth, MFA, recovery, sessions)
+- ✅ Realtime via PostgreSQL WAL (subscriptions WebSocket)
+- ✅ Edge Functions (Deno) para lógica server-side
+- ✅ Storage com CDN + transformações de imagem
+- ✅ Self-hostable (Docker) se precisar sair da nuvem
+- ✅ Generous free tier (500MB DB, 2GB bandwidth, 50k MAU)
+- ⚠️ Vendor lock-in parcial (Realtime, Auth, Edge Functions)
+- ⚠️ Cold starts em Edge Functions (mitigar com keep-warm)
+
+### Alternativas
+- **Convex** — TypeScript end-to-end, mas proprietário, sem SQL
+- **Appwrite** — Open source, mas menos maduro, Realtime limitado
+- **PocketBase** — Single binary, Go, mas sem managed hosting
+- **Firebase** — NoSQL, vendor lock-in forte, custos imprevisíveis
+- **Custom Node/Go + Postgres** — Months de dev, manutenção contínua
+
+---
+
+## ADR-004: TanStack Query v5 + Supabase Realtime (Online-First)
+
+**Data:** 2026-12-06  
+**Status:** Aceito
+
+### Contexto
+Cache, dedup, stale-while-revalidate, optimistic updates, sync com server.
+
+### Decisão
+**TanStack Query v5** para cache/client-state + **Supabase Realtime** para push updates. Sem offline-first no MVP.
+
+### Consequências
+- ✅ DevTools excelentes, cache inspection
+- ✅ Optimistic updates fáceis (`onMutate`, `onError`, `onSettled`)
+- ✅ Realtime subscriptions → `queryClient.setQueryData` → UI reativa
+- ✅ Background refetch, dedup, retry, pagination helpers
+- ✅ Server Components ready (futuro)
+- ❌ Offline não suportado nativamente (precisa WatermelonDB/RxDB)
+- ❌ Conflitos de sync offline não tratados
+
+### Alternativas
+- **WatermelonDB** — Offline-first real, SQLite, sync adapter complexo
+- **RxDB** — RxJS, CouchDB sync, pesado para RN
+- **Legend-State + Custom Sync** — Controle total, muito boilerplate
+- **Redux Toolkit Query** — Menos DX que TanStack Query
+
+---
+
+## ADR-005: TMDB (The Movie Database) como Fonte de Dados
+
+**Data:** 2026-12-06  
+**Status:** Aceito
+
+### Contexto
+Precisamos: busca, detalhes, imagens, créditos, temporadas/episódios, ratings. Gratuito para uso não-comercial.
+
+### Decisão
+**TMDB API v3** + cache local em `titles` table. Edge Function `tmdb-search` como proxy (rate limit, cache, transform).
+
+### Consequências
+- ✅ Dados completos, atualizados, comunidade ativa
+- ✅ Imagens CDN (`image.tmdb.org/t/p/w500/...`)
+- ✅ Gratuito (atribuição necessária)
+- ✅ GraphQL não oficial disponível se precisar
+- ⚠️ Rate limit: 40 req/10s (IP) — proxy resolve
+- ⚠️ Alguns campos faltam (streaming providers — precisa JustWatch API paga)
+- ⚠️ Termos: não comercial, cache permitido, exibir logo TMDB
+
+### Alternativas
+- **TVMaze** — Só TV, menos dados de filme
+- **OMDb** — Pago para uso além de 1k req/dia
+- **Trakt** — Focus em tracking, não metadata
+- **Custom scraping** — Frágil, legal issues
+
+---
+
+## ADR-006: Tldraw para Canvas de Teorias
+
+**Data:** 2026-12-06  
+**Status:** Aceito (Provisório)
+
+### Contexto
+Canvas infinito estilo Obsidian: notes, arrows, shapes, images, zoom/pan, shortcuts, export JSON/PNG.
+
+### Decisão
+**Tldraw** (v2+) — MIT-compatível para open source, performático, extensível.
+
+### Consequências
+- ✅ Pronto: notes, arrows, shapes, images, text, selection, zoom/pan
+- ✅ Serialização JSON nativa (`editor.getPageState()`)
+- ✅ React component `<Tldraw />` ou headless `createTldraw()`
+- ✅ Plugins: grid, snap, custom shapes, collaboration (futuro)
+- ✅ Performance: WebGL renderer, viewport culling
+- ⚠️ Licença: TLdraw License (grátis p/ open source, pago p/ comercial fechado)
+- ⚠️ Bundle size ~200kb gz (code-split com `React.lazy`)
+
+### Alternativas
+- **React Flow (@xyflow/react)** — MIT puro, nodes/edges, mas build notes/toolbar do zero
+- **Excalidraw** — Hand-drawn feel, colaborativo, mas menos "diagram-as-code"
+- **Custom SVG + PointerEvents** — Zero deps, meses de dev
+- **Fabric.js** — Canvas API antiga, menos React-native
+
+> **Nota:** Se virar comercial fechado, migrar para React Flow (1-2 semanas).
+
+---
+
+## ADR-007: Tauri v2 para Desktop Nativo
+
+**Data:** 2026-12-06  
+**Status:** Aceito
+
+### Contexto
+App desktop instalável (Windows/macOS/Linux) a partir do codebase Web/Expo.
+
+### Decisão
+**Tauri v2** — Rust backend + WebView nativo (WebView2 Windows, WebKit macOS/Linux).
+
+### Consequências
+- ✅ Binário pequeno (~5-10MB vs 80MB+ Electron)
+- ✅ Rust backend: file system, system tray, auto-update, native menus
+- ✅ WebView do SO (sem Chromium embedded) — menos RAM, mais seguro
+- ✅ Assinatura Apple/Windows nativa (notarization, code signing)
+- ✅ Auto-update built-in (GitHub Releases / custom endpoint)
+- ✅ Sidecar: binários Rust auxiliares se precisar
+- ⚠️ Rust learning curve (básico para config)
+- ⚠️ WebView differences (testar no Windows + macOS)
+- ⚠️ iOS/Android não suportado (usa Expo para mobile)
+
+### Alternativas
+- **Wails** — Go + WebView, similar, mas menos ecossistema
+- **Electron** — Maduro, mas pesado, RAM alta, security surface grande
+- **PWA Only** — Instalável no Chrome/Edge, mas sem system tray, file access limitado, no App Store
+- **Flutter/React Native Windows/macOS** — Codebase separado
+
+---
+
+## ADR-008: Tipografia — Syne (Display) + DM Sans (Corpo)
+
+**Data:** 2026-12-06  
+**Status:** Aceito
+
+### Contexto
+Regra anti-"cara de IA": proibido Inter/SF Pro/Plus Jakarta Sans como única fonte.
+
+### Decisão
+| Uso | Fonte | Peso | Variable Font |
+|-----|-------|------|---------------|
+| Títulos, Hero, Números grandes | **Syne** | 400-800 | ✅ |
+| UI Labels, Botões, Metadata | **Syne** | 500-600 | ✅ |
+| Corpo, Reviews, Textos longos | **DM Sans** | 400-600 | ✅ |
+| Código, Monoespaçado | **JetBrains Mono** | 400-500 | ✅ |
+
+Todas via `@fontsource-variable` (self-hosted, preload).
+
+### Consequências
+- ✅ Personalidade editorial (Syne = display único, geométrico)
+- ✅ Legibilidade longa (DM Sans = humanist, open apertures)
+- ✅ Variable fonts = 1 arquivo por família (~50kb cada)
+- ✅ Fallback system fonts se falhar
+- ⚠️ Syne não tem itálico (usar DM Sans itálico para ênfase)
+
+### Alternativas
+- **Recoleta / Ogg / Clarenton** — Mais editorial, mas pagas/licença complexa
+- **Fraunces / Canela** — Bonitas, mas variable font limitado
+- **Space Grotesk + Inter** — Ainda "tech/SaaS"
+
+---
+
+## ADR-009: Paleta Orgânica / Alta Moda
+
+**Data:** 2026-12-06  
+**Status:** Aceito
+
+### Contexto
+Proibido: `#000000` + `#0b0b0f` + neon purple/blue (SaaS clichê).
+
+### Decisão
+**Light Mode (Base):**
+| Token | Hex | Uso |
+|-------|-----|-----|
+| `--bg` | `#FAF8F5` | Background principal (off-white quente) |
+| `--bg-elevated` | `#FFFFFF` | Cards, modais |
+| `--fg` | `#1C1A18` | Texto principal (quase preto, marrom) |
+| `--fg-muted` | `#6B6560` | Texto secundário |
+| `--accent` | `#C47A4A` | Terracota — Primary actions |
+| `--accent-hover` | `#B06A3D` | Hover |
+| `--success` | `#6B8E5C` | Verde-oliva |
+| `--warning` | `#D4A54A` | Âmbar suave |
+| `--error` | `#C05A4A` | Terracota escuro |
+| `--border` | `#E8E2DC` | Divisores |
+| `--border-strong` | `#D4CBC0` | Focus rings |
+
+**Dark Mode:**
+| Token | Hex |
+|-------|-----|
+| `--bg` | `#1A1816` |
+| `--bg-elevated` | `#23201D` |
+| `--fg` | `#F0EDE8` |
+| `--fg-muted` | `#9A938A` |
+| `--accent` | `#D49A6A` |
+| `--success` | `#8AB86C` |
+| `--border` | `#3A3530` |
+
+### Consequências
+- ✅ Sensação "revista de cinema", "caderno de anotações"
+- ✅ Acessível (WCAG AA em todos os pares)
+- ✅ Funciona bem com posters coloridos (não compete)
+- ⚠️ Precisa testar em telas OLED (dark mode true black vs elevated)
+
+---
+
+## ADR-010: Animações com Motion (Framer Motion)
+
+**Data:** 2026-12-06  
+**Status:** Aceito
+
+### Contexto
+Regra: Motion obrigatório, springs calibradas, stagger, prefers-reduced-motion.
+
+### Decisão
+**Motion (motion.dev / framer-motion v11+)** — React Native via `motion/react-native` (experimental) ou `framer-motion` no Web + Reanimated 3 no Native (bridge).
+
+### Configuração Padrão
+```ts
+// packages/ui/src/motion/tokens.ts
+export const spring = {
+  gentle: { stiffness: 180, damping: 22 },      // Modais, sheets
+  standard: { stiffness: 280, damping: 24 },    // Padrão: cards, listas
+  snappy: { stiffness: 400, damping: 28 },      // Botões, toggles
+};
+
+export const stagger = {
+  children: 0.06,  // Lista items
+  sections: 0.1,   // Seções
+};
+
+export const reducedMotion = {
+  duration: 0.15,
+  ease: [0.25, 0.46, 0.45, 0.94], // easeOutCubic
+};
+```
+
+### Consequências
+- ✅ API declarativa, type-safe
+- ✅ Layout animations (`layout` prop) — FLIP automático
+- ✅ Shared layout transitions (hero → detail)
+- ✅ `useReducedMotion` hook built-in
+- ⚠️ React Native: `framer-motion` não roda nativo — usar `react-native-reanimated` + `motify` bridge ou `motion/react-native` (alpha)
+
+### Alternativas
+- **CSS Animations + WAAPI** — Performático, mas DX ruim para gestos complexos
+- **Reanimated 3 Only** — Native-first, mas duas APIs (web vs native)
+- **React Spring** — Similar, mas menos manutenido
+
+---
+
+## ADR-011: Sistema de Critérios de Avaliação (Globais + Custom)
+
+**Data:** 2026-12-06  
+**Status:** Aceito
+
+### Contexto
+Reviews têm nota geral + critérios personalizados. Usuário pode criar globais e por título.
+
+### Decisão
+Tabela `rating_criteria` com `user_id` NULL = global. Critérios custom por review salvos no JSON `rating_criteria` da review/user_title. Média ponderada via SQL function.
+
+### Consequências
+- ✅ Flexível: usuário define "Roteiro", "Atuação", "Fotografia", "Trilha"
+- ✅ Peso por critério (padrão 1.0)
+- ✅ Globais aparecem como sugestão (não obrigatórios)
+- ✅ Média ponderada calculada no DB (consistente)
+- ⚠️ JSONB para critérios por review = query complexa para agregações
+
+### Alternativas
+- **Tabela separada `review_criteria`** — Normalizado, mais joins
+- **Array de objetos em JSONB apenas** — Simples, mas sem validação/global
+
+---
+
+## ADR-012: Feed Social no MVP (Seguir + Feed Cronológico)
+
+**Data:** 2026-12-06  
+**Status:** Aceito
+
+### Contexto
+Requisito: "rede social lá dentro". Incluir no MVP.
+
+### Decisão
+MVP inclui: `follows` table, feed cronológico (UNION reviews + theories + activity dos seguidos), like, comment, notificações in-app. Sem algoritmo, sem "Para você", sem trending.
+
+### Consequências
+- ✅ Simples: `ORDER BY created_at DESC` + cursor pagination
+- ✅ Realtime: novas reviews aparecem via Supabase Realtime
+- ✅ Base para algoritmo futuro (v1.1+)
+- ⚠️ Feed pode ficar vazio se não seguir ninguém → empty state "Descubra pessoas"
+
+### Alternativas
+- **Apenas perfil público + listas** — Sem rede social real
+- **Algorítmico desde v1** — Complexo, cold start problem
+
+---
+
+## ADR-013: Export/Import JSON + Markdown (GDPR/LGPD Ready)
+
+**Data:** 2026-12-06  
+**Status:** Aceito
+
+### Contexto
+Dados do usuário devem ser exportáveis. Edge Function `export-user-data`.
+
+### Decisão
+Export gera ZIP com:
+```
+/cinefolify-export-YYYY-MM-DD/
+├── profile.json
+├── lists.json           # user_titles
+├── reviews/
+│   ├── index.json       # metadata
+│   └── *.md             # cada review como markdown
+├── theories/
+│   ├── index.json
+│   ├── *.md             # markdown theories
+│   └── *.json           # canvas JSON (tldraw)
+├── follows.json
+├── criteria.json        # custom criteria
+└── README.md            # instruções de import
+```
+
+Import: Edge Function valida + insere (upsert por ID).
+
+### Consequências
+- ✅ Portabilidade real (Obsidian, Notion, custom)
+- ✅ Compliance LGPD/GDPR (Art. 20)
+- ✅ Backup pessoal
+- ⚠️ Import de canvas JSON precisa versão compatível Tldraw
+
+---
+
+## ADR-014: CI/CD com GitHub Actions + Netlify (Web) + GitHub Releases (Desktop)
+
+**Data:** 2026-12-06  
+**Status:** Aceito
+
+### Decisão
+- **Web/PWA:** Netlify (preview de PRs, deploy produção)
+- **Mobile:** Expo Application Services (EAS Build) → TestFlight / Play Console
+- **Desktop:** GitHub Actions (Windows + macOS runners) → GitHub Releases (assets assinados)
+- **Supabase:** Migrações via CLI em pipeline + `supabase db push` manual para prod
+
+---
+
+## Índice Rápido
+
+| ADR | Tópico | Status |
+|-----|--------|--------|
+| 001 | Monorepo pnpm | ✅ |
+| 002 | Expo Router v3 | ✅ |
+| 003 | Supabase BaaS | ✅ |
+| 004 | TanStack Query + Realtime | ✅ |
+| 005 | TMDB API | ✅ |
+| 006 | Tldraw Canvas | ✅ |
+| 007 | Tauri v2 Desktop | ✅ |
+| 008 | Tipografia Syne + DM Sans | ✅ |
+| 009 | Paleta Orgânica | ✅ |
+| 010 | Motion Animações | ✅ |
+| 011 | Critérios Globais + Custom | ✅ |
+| 012 | Feed Social MVP | ✅ |
+| 013 | Export/Import GDPR | ✅ |
+| 014 | CI/CD Pipeline | ✅ |
+
+---
+
+> **Próximo:** Criar `TODO.md` com tasks priorizadas → Configurar GitHub CLI → Inicializar repo → Primeiro commit
