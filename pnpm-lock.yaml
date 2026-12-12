@@ -41,6 +41,12 @@ importers:
       '@cinefolify/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@fontsource/comfortaa':
+        specifier: ^5.0.0
+        version: 5.3.1
+      '@fontsource/poppins':
+        specifier: ^5.0.0
+        version: 5.3.1
       '@tanstack/react-query':
         specifier: ^5.17.0
         version: 5.108.5(@types/react@18.2.79)(react@18.2.0)
@@ -111,6 +117,12 @@ importers:
       '@cinefolify/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@expo-google-fonts/comfortaa':
+        specifier: ^0.2.3
+        version: 0.2.3
+      '@expo-google-fonts/poppins':
+        specifier: ^0.2.3
+        version: 0.2.3
       '@expo/vector-icons':
         specifier: ^14.0.0
         version: 14.1.0(expo-font@12.0.10(expo@51.0.39(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(react-native@0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))(react@18.2.0)))(react-native@0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))(react@18.2.0)
@@ -141,6 +153,9 @@ importers:
       expo-crypto:
         specifier: ^13.0.0
         version: 13.0.2(expo@51.0.39(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(react-native@0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))(react@18.2.0))
+      expo-font:
+        specifier: ~12.0.10
+        version: 12.0.10(expo@51.0.39(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(react-native@0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))(react@18.2.0))
       expo-haptics:
         specifier: ^13.0.0
         version: 13.0.1(expo@51.0.39(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(react-native@0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))(react@18.2.0))
@@ -232,10 +247,16 @@ importers:
       '@supabase/supabase-js':
         specifier: ^2.39.0
         version: 2.120.0
+      react:
+        specifier: ^18.2.0
+        version: 18.2.0
     devDependencies:
       '@cinefolify/config':
         specifier: workspace:*
         version: link:../config
+      '@types/react':
+        specifier: ^18.2.0
+        version: 18.2.79
       typescript:
         specifier: ^5.3.3
         version: 5.9.3
@@ -257,12 +278,21 @@ importers:
 
   packages/core:
     dependencies:
+      '@supabase/supabase-js':
+        specifier: ^2.39.0
+        version: 2.120.0
+      '@tanstack/react-query':
+        specifier: ^5.17.0
+        version: 5.108.5(@types/react@18.2.79)(react@18.2.0)
       clsx:
         specifier: ^2.1.0
         version: 2.1.1
       date-fns:
         specifier: ^3.3.0
         version: 3.6.0
+      react:
+        specifier: ^18.2.0
+        version: 18.2.0
       tailwind-merge:
         specifier: ^2.2.0
         version: 2.6.2
@@ -273,6 +303,9 @@ importers:
       '@cinefolify/config':
         specifier: workspace:*
         version: link:../config
+      '@types/react':
+        specifier: ^18.2.0
+        version: 18.2.79
       typescript:
         specifier: ^5.3.3
         version: 5.9.3
@@ -319,6 +352,18 @@ importers:
       '@storybook/react-native':
         specifier: ^8.0.0
         version: 8.6.4(@gorhom/bottom-sheet@5.2.14(@types/react-native@0.73.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))(@types/react@18.2.79)(react-native-gesture-handler@2.16.2(react-native@0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))(react@18.2.0))(react-native-reanimated@3.10.1(@babel/core@7.29.17)(react-native@0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))(react@18.2.0))(react-native@0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))(react@18.2.0))(react-dom@18.2.0(react@18.2.0))(react-native-gesture-handler@2.16.2(react-native@0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))(react@18.2.0))(react-native-reanimated@3.10.1(@babel/core@7.29.17)(react-native@0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))(react@18.2.0))(react-native-safe-area-context@4.10.0(react-native@0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))(react@18.2.0))(react-native-svg@15.16.2(react-native@0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))(react@18.2.0))(react-native@0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))(react@18.2.0)(typescript@5.9.3)
+      '@types/react':
+        specifier: ~18.2.0
+        version: 18.2.79
+      react:
+        specifier: 18.2.0
+        version: 18.2.0
+      react-dom:
+        specifier: 18.2.0
+        version: 18.2.0(react@18.2.0)
+      react-native:
+        specifier: 0.74.0
+        version: 0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0)
       storybook:
         specifier: ^8.0.0
         version: 8.6.19(prettier@2.8.8)
@@ -1486,6 +1531,12 @@ packages:
     resolution: {integrity: sha512-d9zaMRSTIKDLhctzH12MtXvJKSSUhaHcjV+2Z+GK+EEY7XKpP5yR4x+N3TAcHTcu963nIr+TMcCb4DBCYX1z6Q==}
     engines: {node: ^12.22.0 || ^14.17.0 || >=16.0.0}
 
+  '@expo-google-fonts/comfortaa@0.2.3':
+    resolution: {integrity: sha512-D3GtlmGg0li5EGDKdDRmyMleAIM4jhUe3iKNkQF6p9PeX6Y2DUPOUy+V4IJmeNvImD7CXkvkQL68kBxPLNYaTA==}
+
+  '@expo-google-fonts/poppins@0.2.3':
+    resolution: {integrity: sha512-PXkur1ZY/puy1PwVFYPJx8qiI3dtBzC2ig1bo53swCt7/sI7krCGYRO6hLBNp15M0kcNh2J4cCR9ZQyFxsving==}
+
   '@expo/bunyan@4.0.1':
     resolution: {integrity: sha512-+Lla7nYSiHZirgK+U/uYzsLv/X+HaJienbD5AKX1UQZHYfWaP+9uuQluRB4GrEVWF0GZ7vEVp/jzaOT9k/SQlg==}
     engines: {'0': node >=0.10.0}
@@ -1580,6 +1631,12 @@ packages:
 
   '@floating-ui/utils@0.2.12':
     resolution: {integrity: sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww==}
+
+  '@fontsource/comfortaa@5.3.1':
+    resolution: {integrity: sha512-3uVQwVrnKzJWL5Y8NAKOMQXb91glk/f9fUJLjN+3x2a/Z3nA/weCYrtmFaXUNMbd2BB2odsY178Z1me67wz33A==}
+
+  '@fontsource/poppins@5.3.1':
+    resolution: {integrity: sha512-sH7ktN6Hs8VatX6SgvQCVDXk3HonZZNMPhjJT3PaY/4qhzDWKDcqydQG/550sqbjiSLrEqHTsr0EnAT+zcgq/A==}
 
   '@gorhom/bottom-sheet@5.2.14':
     resolution: {integrity: sha512-uLQFlDjp9z+jrOFcMSEldPqL5JdaXL3vXOh+juhwoNvXgTsEorJLjHTugXu+YccAG/0KJnShzKCrb71MHBsvJg==}
@@ -8204,6 +8261,10 @@ snapshots:
 
   '@eslint/js@8.57.1': {}
 
+  '@expo-google-fonts/comfortaa@0.2.3': {}
+
+  '@expo-google-fonts/poppins@0.2.3': {}
+
   '@expo/bunyan@4.0.1':
     dependencies:
       uuid: 8.3.2
@@ -8496,6 +8557,10 @@ snapshots:
       '@floating-ui/utils': 0.2.12
 
   '@floating-ui/utils@0.2.12': {}
+
+  '@fontsource/comfortaa@5.3.1': {}
+
+  '@fontsource/poppins@5.3.1': {}
 
   '@gorhom/bottom-sheet@5.2.14(@types/react-native@0.73.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))(@types/react@18.2.79)(react-native-gesture-handler@2.16.2(react-native@0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))(react@18.2.0))(react-native-reanimated@3.10.1(@babel/core@7.29.17)(react-native@0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))(react@18.2.0))(react-native@0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))(react@18.2.0)':
     dependencies:

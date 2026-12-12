@@ -448,6 +448,28 @@ Import: Edge Function valida + insere (upsert por ID).
 
 ---
 
+## ADR-015: Colisão de IDs filme/série em `titles`
+
+**Data:** 2026-12-11 · **Status:** ✅ Decidido (opção 2), migration `20261211130000_titles_internal_id.sql` pendente de push
+
+### Problema
+`titles.id` é o id do TMDB, mas o TMDB numera filmes e séries separadamente: o filme 1399 e a série 1399 são obras diferentes. Com a PK só em `id`, o segundo a entrar sobrescreveria o primeiro.
+
+### Mitigação atual
+A RPC `upsert_title` (migration `20261211120000`) não sobrescreve um registro de tipo diferente. O título que colide renderiza com dados do TMDB, mas **não entra no cache**, então não dá para adicioná-lo à lista nem escrever review sobre ele.
+
+### Opções para resolver
+1. **PK composta `(type, id)`** e `title_type` em `user_titles`, `reviews` e `theories`. É o correto, mas mexe em todas as FKs.
+2. **id interno** (`uuid` ou `bigserial`) + coluna `tmdb_id` com `UNIQUE(type, tmdb_id)`. Também mexe nas FKs, mas desacopla do TMDB.
+3. **Codificar no id** (ex.: série = id negativo). É rápido, mas gambiarra.
+
+Recomendação: **opção 2**, enquanto o banco ainda está praticamente vazio.
+
+### Decisão
+Kauan escolheu a **opção 2**. `titles.id` virou id interno (sequence a partir de 100.000.000) e `tmdb_id` ganhou `UNIQUE(type, tmdb_id)`. As FKs não mudaram: registros antigos mantêm o id e recebem `tmdb_id = id`. A rota do app continua `/title/movie-123` (id do TMDB). A tela resolve o id interno e usa ele para listas, reviews e teorias.
+
+---
+
 ## Índice Rápido
 
 | ADR | Tópico | Status |
@@ -466,6 +488,7 @@ Import: Edge Function valida + insere (upsert por ID).
 | 012 | Feed Social MVP | ✅ |
 | 013 | Export/Import GDPR | ✅ |
 | 014 | CI/CD Pipeline | ✅ |
+| 015 | id interno + tmdb_id em titles | ✅ |
 
 ---
 

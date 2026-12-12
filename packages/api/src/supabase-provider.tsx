@@ -1,7 +1,7 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
-import { User, Session, AuthError } from '@supabase/supabase-js';
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import type { User, Session, AuthError } from '@supabase/supabase-js';
 import { supabase } from './supabase-client';
 
 interface AuthContextType {
@@ -25,9 +25,9 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     // Get initial session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
+    supabase.auth.getSession().then(({ data: { session: initialSession } }) => {
+      setSession(initialSession);
+      setUser(initialSession?.user ?? null);
       setLoading(false);
     });
 
@@ -42,22 +42,26 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signUp = async (email: string, password: string, username: string) => {
-    const { error } = await supabase.auth.signUp({ email, password });
-    if (!error && supabase.auth.getUser().data.user) {
-      // Profile creation handled in the screen after email confirmation
-    }
+    // O profile é criado pelo trigger on_auth_user_created a partir desses metadados
+    const { error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { data: { username, display_name: username } },
+    });
     return { error };
   };
 
   const signIn = async (email: string, password: string) => {
-    return await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    return { error };
   };
 
   const signInWithOAuth = async (provider: 'google') => {
-    return await supabase.auth.signInWithOAuth({
+    const { error } = await supabase.auth.signInWithOAuth({
       provider,
       options: { redirectTo: 'cinefolify://auth-callback' },
     });
+    return { error };
   };
 
   const signOut = async () => {
@@ -65,13 +69,15 @@ export function SupabaseProvider({ children }: { children: ReactNode }) {
   };
 
   const resetPassword = async (email: string) => {
-    return await supabase.auth.resetPasswordForEmail(email, {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
       redirectTo: 'cinefolify://reset-password',
     });
+    return { error };
   };
 
   const updatePassword = async (password: string) => {
-    return await supabase.auth.updateUser({ password });
+    const { error } = await supabase.auth.updateUser({ password });
+    return { error };
   };
 
   return (

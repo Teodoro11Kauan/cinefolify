@@ -1,6 +1,9 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Link, NavLink as RRNavLink, Outlet, Navigate } from 'react-router-dom';
 import { useAuth } from '@cinefolify/api/supabase-provider';
 import { Toast } from '@cinefolify/ui';
+import { cn } from '@cinefolify/core/utils';
+import { Home, Search, List, User, LogOut, type LucideIcon } from 'lucide-react';
+import logotype from './assets/brand/logotype.svg?raw';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -61,7 +64,7 @@ function LoginPage() {
             <button className="btn-primary w-full mt-2">Entrar</button>
           </form>
           <p className="text-center text-body-sm text-fg-muted mt-6">
-            Não tem conta? <a href="/register" className="text-accent hover:underline">Cadastre-se</a>
+            Não tem conta? <a href="/register" className="text-accent-text hover:underline">Cadastre-se</a>
           </p>
         </div>
       </div>
@@ -98,7 +101,7 @@ function RegisterPage() {
             <button className="btn-primary w-full mt-2">Criar conta</button>
           </form>
           <p className="text-center text-body-sm text-fg-muted mt-6">
-            Já tem conta? <a href="/login" className="text-accent hover:underline">Entre</a>
+            Já tem conta? <a href="/login" className="text-accent-text hover:underline">Entre</a>
           </p>
         </div>
       </div>
@@ -111,13 +114,16 @@ function MainLayout() {
     <div className="flex h-screen bg-bg">
       <aside className="w-64 bg-bg-elevated border-r border-border flex flex-col">
         <div className="p-4 border-b border-border">
-          <h1 className="text-heading-md font-bold text-fg">Cinefolify</h1>
+          <Link to="/feed" aria-label="Cinefolify, ir para o feed" className="block w-28 text-fg">
+            {/* SVG em linha com fill=currentColor: segue o tema claro/escuro */}
+            <span className="block [&>svg]:w-full [&>svg]:h-auto" dangerouslySetInnerHTML={{ __html: logotype }} />
+          </Link>
         </div>
         <nav className="flex-1 p-4 space-y-1">
-          <NavLink to="/feed" icon="Home" label="Feed" />
-          <NavLink to="/search" icon="Search" label="Buscar" />
-          <NavLink to="/lists" icon="List" label="Minhas Listas" />
-          <NavLink to="/profile" icon="User" label="Perfil" />
+          <NavLink to="/feed" icon={Home} label="Feed" />
+          <NavLink to="/search" icon={Search} label="Buscar" />
+          <NavLink to="/lists" icon={List} label="Minhas Listas" />
+          <NavLink to="/profile" icon={User} label="Perfil" />
         </nav>
         <div className="p-4 border-t border-border">
           <button className="btn-secondary w-full justify-start gap-2">
@@ -133,18 +139,18 @@ function MainLayout() {
   );
 }
 
-function NavLink({ to, icon: Icon, label }: { to: string; icon: React.ComponentType<{ className?: string }>; label: string }) {
+function NavLink({ to, icon: Icon, label }: { to: string; icon: LucideIcon; label: string }) {
   return (
-    <Link
+    <RRNavLink
       to={to}
       className={({ isActive }) => cn(
         'flex items-center gap-3 px-3 py-2 rounded-lg text-body-md transition-colors',
-        isActive ? 'bg-accent-light text-accent font-medium' : 'text-fg-muted hover:bg-subtle hover:text-fg'
+        isActive ? 'bg-accent/10 text-accent-text font-medium' : 'text-fg-muted hover:bg-subtle hover:text-fg'
       )}
     >
-      <Icon className="w-5 h-5" />
+      <Icon size={20} color="currentColor" />
       {label}
-    </Link>
+    </RRNavLink>
   );
 }
 
@@ -162,10 +168,5 @@ function PageTitle({ title }: { title: string }) {
     </div>
   );
 }
-
-// Imports needed
-import { Link, NavLink as RRNavLink, Outlet, Navigate } from 'react-router-dom';
-import { cn } from '@cinefolify/core/utils';
-import { Home, Search, List, User, LogOut } from 'lucide-react';
 
 export default App;

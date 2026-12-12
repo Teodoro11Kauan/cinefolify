@@ -42,7 +42,7 @@ const colorStyles = {
   fg: 'text-fg',
   'fg-muted': 'text-fg-muted',
   'fg-subtle': 'text-fg-subtle',
-  accent: 'text-accent',
+  accent: 'text-accent-text',
   success: 'text-success',
   warning: 'text-warning',
   error: 'text-error',

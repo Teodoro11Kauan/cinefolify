@@ -4,60 +4,140 @@
 
 @layer base {
   :root {
-    /* Light mode colors */
-    --bg: #FAF8F5;
+    /* Cinefolify: paleta da marca (identidade_visual.webp)
+       Atomic Tangerine #F4743B · Ivory #F9FBF2 · Pacific Blue #58A4B0
+       Charcoal Blue #373F51 · Carbon Black #1B1B1E */
+    --bg: #F9FBF2;
+    --bg-rgb: 249 251 242;
     --bg-elevated: #FFFFFF;
-    --bg-subtle: #F0EDE8;
-    --fg: #1C1A18;
-    --fg-muted: #6B6560;
-    --fg-subtle: #9A938A;
-    --accent: #C47A4A;
-    --accent-hover: #B06A3D;
-    --accent-light: #E8D5CC;
-    --accent-foreground: #FAF8F5;
-    --success: #6B8E5C;
-    --success-hover: #5A7A4D;
-    --success-light: #E8EDE4;
-    --success-foreground: #FAF8F5;
-    --warning: #D4A54A;
-    --warning-hover: #C09440;
-    --warning-light: #F5ECD8;
-    --warning-foreground: #1C1A18;
-    --error: #C05A4A;
-    --error-hover: #A84D3F;
-    --error-light: #F5E0DD;
-    --error-foreground: #FAF8F5;
-    --border: #E8E2DC;
-    --border-strong: #D4CBC0;
-    --border-subtle: #F0EDE8;
+    --bg-elevated-rgb: 255 255 255;
+    --bg-subtle: #EFF1E6;
+    --bg-subtle-rgb: 239 241 230;
+    --fg: #373F51;
+    --fg-rgb: 55 63 81;
+    --fg-muted: #646B7D;
+    --fg-muted-rgb: 100 107 125;
+    --fg-subtle: #8A90A0;
+    --fg-subtle-rgb: 138 144 160;
+    /* Tangerine é cor de preenchimento: contraste 2.7 sobre ivory, não use em texto.
+       Para texto/links use --accent-text (4.6:1). */
+    --accent: #F4743B;
+    --accent-rgb: 244 116 59;
+    --accent-hover: #E5612A;
+    --accent-hover-rgb: 229 97 42;
+    --accent-light: #FDE3D6;
+    --accent-light-rgb: 253 227 214;
+    --accent-foreground: #1B1B1E;
+    --accent-foreground-rgb: 27 27 30;
+    --accent-text: #CA460B;
+    --accent-text-rgb: 202 70 11;
+    --secondary: #58A4B0;
+    --secondary-rgb: 88 164 176;
+    --secondary-hover: #4A93A0;
+    --secondary-hover-rgb: 74 147 160;
+    --secondary-light: #DCEEF0;
+    --secondary-light-rgb: 220 238 240;
+    --secondary-foreground: #1B1B1E;
+    --secondary-foreground-rgb: 27 27 30;
+    --secondary-text: #3F7B84;
+    --secondary-text-rgb: 63 123 132;
+    --success: #2F7A52;
+    --success-rgb: 47 122 82;
+    --success-hover: #276645;
+    --success-hover-rgb: 39 102 69;
+    --success-light: #DDF0E4;
+    --success-light-rgb: 221 240 228;
+    --success-foreground: #FFFFFF;
+    --success-foreground-rgb: 255 255 255;
+    --warning: #E8A33D;
+    --warning-rgb: 232 163 61;
+    --warning-hover: #D48F2A;
+    --warning-hover-rgb: 212 143 42;
+    --warning-light: #FBEED6;
+    --warning-light-rgb: 251 238 214;
+    --warning-foreground: #1B1B1E;
+    --warning-foreground-rgb: 27 27 30;
+    --error: #C93A3A;
+    --error-rgb: 201 58 58;
+    --error-hover: #B03030;
+    --error-hover-rgb: 176 48 48;
+    --error-light: #F8DEDE;
+    --error-light-rgb: 248 222 222;
+    --error-foreground: #FFFFFF;
+    --error-foreground-rgb: 255 255 255;
+    --border: #E3E6DA;
+    --border-rgb: 227 230 218;
+    --border-strong: #C9CDBF;
+    --border-strong-rgb: 201 205 191;
+    --border-subtle: #EFF1E6;
+    --border-subtle-rgb: 239 241 230;
+    --font-display: "Comfortaa_700Bold", "Comfortaa", ui-rounded, system-ui, sans-serif;
+    --font-body: "Poppins_400Regular", "Poppins", system-ui, sans-serif;
   }
 
   .dark {
-    --bg: #1A1816;
-    --bg-elevated: #23201D;
-    --bg-subtle: #2D2A27;
-    --fg: #F0EDE8;
-    --fg-muted: #9A938A;
-    --fg-subtle: #6B6560;
-    --accent: #D49A6A;
-    --accent-hover: #E0A878;
-    --accent-light: #3D2E25;
-    --accent-foreground: #1A1816;
-    --success: #8AB86C;
-    --success-hover: #98C47A;
-    --success-light: #2D3A25;
-    --success-foreground: #1A1816;
-    --warning: #E0B85A;
-    --warning-hover: #E8C46A;
-    --warning-light: #3D3625;
-    --warning-foreground: #1A1816;
-    --error: #D48A6A;
-    --error-hover: #E09878;
-    --error-light: #3D2A25;
-    --error-foreground: #FAF8F5;
-    --border: #3A3530;
-    --border-strong: #4A443D;
-    --border-subtle: #2D2A27;
+    --bg: #1B1B1E;
+    --bg-rgb: 27 27 30;
+    --bg-elevated: #262A33;
+    --bg-elevated-rgb: 38 42 51;
+    --bg-subtle: #2F3440;
+    --bg-subtle-rgb: 47 52 64;
+    --fg: #F9FBF2;
+    --fg-rgb: 249 251 242;
+    --fg-muted: #A3A8B4;
+    --fg-muted-rgb: 163 168 180;
+    --fg-subtle: #737A8A;
+    --fg-subtle-rgb: 115 122 138;
+    --accent: #F4743B;
+    --accent-rgb: 244 116 59;
+    --accent-hover: #F78A57;
+    --accent-hover-rgb: 247 138 87;
+    --accent-light: #3A2A22;
+    --accent-light-rgb: 58 42 34;
+    --accent-foreground: #1B1B1E;
+    --accent-foreground-rgb: 27 27 30;
+    --accent-text: #F4743B;
+    --accent-text-rgb: 244 116 59;
+    --secondary: #58A4B0;
+    --secondary-rgb: 88 164 176;
+    --secondary-hover: #6FB6C1;
+    --secondary-hover-rgb: 111 182 193;
+    --secondary-light: #1F3A3F;
+    --secondary-light-rgb: 31 58 63;
+    --secondary-foreground: #1B1B1E;
+    --secondary-foreground-rgb: 27 27 30;
+    --secondary-text: #6FB6C1;
+    --secondary-text-rgb: 111 182 193;
+    --success: #5DBB86;
+    --success-rgb: 93 187 134;
+    --success-hover: #74C897;
+    --success-hover-rgb: 116 200 151;
+    --success-light: #1E3528;
+    --success-light-rgb: 30 53 40;
+    --success-foreground: #1B1B1E;
+    --success-foreground-rgb: 27 27 30;
+    --warning: #F0B455;
+    --warning-rgb: 240 180 85;
+    --warning-hover: #F4C273;
+    --warning-hover-rgb: 244 194 115;
+    --warning-light: #3A2F1C;
+    --warning-light-rgb: 58 47 28;
+    --warning-foreground: #1B1B1E;
+    --warning-foreground-rgb: 27 27 30;
+    --error: #E06060;
+    --error-rgb: 224 96 96;
+    --error-hover: #E87A7A;
+    --error-hover-rgb: 232 122 122;
+    --error-light: #3D2222;
+    --error-light-rgb: 61 34 34;
+    --error-foreground: #1B1B1E;
+    --error-foreground-rgb: 27 27 30;
+    --border: #343946;
+    --border-rgb: 52 57 70;
+    --border-strong: #454B5A;
+    --border-strong-rgb: 69 75 90;
+    --border-subtle: #2F3440;
+    --border-subtle-rgb: 47 52 64;
   }
 
   * {
@@ -66,7 +146,10 @@
 
   body {
     @apply bg-bg text-fg font-body antialiased;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+      }
+
+  h1, h2, h3 {
+    font-family: var(--font-display);
   }
 
   html {

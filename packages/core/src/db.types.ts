@@ -455,6 +455,7 @@ export type Database = {
           spoken_languages: Json | null
           status: string | null
           title: string
+          tmdb_id: number
           type: Database["public"]["Enums"]["title_type"]
           updated_at: string | null
           vote_average: number | null
@@ -467,7 +468,7 @@ export type Database = {
           external_ids?: Json | null
           first_air_date?: string | null
           genres?: Json | null
-          id: number
+          id?: number
           last_air_date?: string | null
           networks?: Json | null
           number_of_episodes?: number | null
@@ -483,6 +484,7 @@ export type Database = {
           spoken_languages?: Json | null
           status?: string | null
           title: string
+          tmdb_id: number
           type: Database["public"]["Enums"]["title_type"]
           updated_at?: string | null
           vote_average?: number | null
@@ -510,6 +512,7 @@ export type Database = {
           spoken_languages?: Json | null
           status?: string | null
           title?: string
+          tmdb_id?: number
           type?: Database["public"]["Enums"]["title_type"]
           updated_at?: string | null
           vote_average?: number | null

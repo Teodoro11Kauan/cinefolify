@@ -92,7 +92,7 @@ export const Avatar = React.forwardRef<HTMLDivElement, AvatarProps>(
             onError={() => setImageError(true)}
           />
         ) : (
-          <div className="w-full h-full flex items-center justify-center bg-accent-light text-accent font-semibold font-display">
+          <div className="w-full h-full flex items-center justify-center bg-accent-light text-accent-text font-semibold font-display">
             {name ? getInitials(name) : '?'}
           </div>
         )}

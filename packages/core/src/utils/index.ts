@@ -92,6 +92,17 @@ export function formatDuration(minutes: number | null | undefined): string {
 }
 
 /**
+ * Calcula tempo de visualização baseado no progresso
+ */
+export function calculateWatchTime(progress: any, episodeRuntime?: number): string {
+  if (!progress) return '0m';
+  const watchedEpisodes = progress.watched_episodes?.length || 0;
+  const runtime = episodeRuntime || 45; // default 45min per episode
+  const totalMinutes = watchedEpisodes * runtime;
+  return formatDuration(totalMinutes);
+}
+
+/**
  * Retorna inicial do nome para avatar
  */
 export function getInitials(name: string): string {

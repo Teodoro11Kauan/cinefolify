@@ -1,0 +1,16 @@
+{
+  "extends": "../../packages/config/tsconfig/base.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@cinefolify/core/*": ["./src/*"],
+      "@cinefolify/api/*": ["../../packages/api/src/*"],
+      "@cinefolify/ui/*": ["../../packages/ui/src/*"],
+      "@cinefolify/config/*": ["../../packages/config/*"]
+    },
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx"
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist", "../../packages/api"]
+}

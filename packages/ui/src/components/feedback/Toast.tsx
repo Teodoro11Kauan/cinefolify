@@ -41,8 +41,8 @@ const iconColors = {
   success: 'text-success',
   error: 'text-error',
   warning: 'text-warning',
-  info: 'text-accent',
-  loading: 'text-accent',
+  info: 'text-accent-text',
+  loading: 'text-accent-text',
 };
 
 export function Toast({ id, type, title, description, action, duration = 5000, onClose }: ToastProps) {

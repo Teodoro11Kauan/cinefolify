@@ -1,51 +1,44 @@
 // Design Tokens - Cinefolify
-// Baseado nas decisões do ADR-008 e ADR-009
+// Identidade visual: identidade_visual.webp (ADR-008/009 revisados em 2026-12-11)
 
 // ============================================================================
 // CORES - Light Mode (CSS Variables)
 // ============================================================================
 
 export const lightColors = {
-  // Backgrounds
-  bg: '#FAF8F5',           // Off-white quente - principal
+  bg: '#F9FBF2', // Ivory
   'bg-elevated': '#FFFFFF', // Cards, modais
-  'bg-subtle': '#F0EDE8',   // Hover states sutis
-
-  // Foregrounds
-  fg: '#1C1A18',            // Quase preto, marrom - texto principal
-  'fg-muted': '#6B6560',    // Texto secundário
-  'fg-subtle': '#9A938A',   // Placeholders, labels desabilitados
-
-  // Brand / Accent
-  accent: '#C47A4A',        // Terracota - Primary actions
-  'accent-hover': '#B06A3D',
-  'accent-light': '#E8D5CC',
-  'accent-foreground': '#FAF8F5',
-
-  // Semantic
-  success: '#6B8E5C',       // Verde-oliva
-  'success-hover': '#5A7A4D',
-  'success-light': '#E8EDE4',
-  'success-foreground': '#FAF8F5',
-
-  warning: '#D4A54A',       // Âmbar suave
-  'warning-hover': '#C09440',
-  'warning-light': '#F5ECD8',
-  'warning-foreground': '#1C1A18',
-
-  error: '#C05A4A',         // Terracota escuro
-  'error-hover': '#A84D3F',
-  'error-light': '#F5E0DD',
-  'error-foreground': '#FAF8F5',
-
-  // Borders
-  border: '#E8E2DC',        // Divisores padrão
-  'border-strong': '#D4CBC0', // Focus rings, bordas mais fortes
-  'border-subtle': '#F0EDE8', // Bordas muito sutis
-
-  // Overlay
-  overlay: 'rgba(28, 26, 24, 0.5)',
-  'overlay-strong': 'rgba(28, 26, 24, 0.7)',
+  'bg-subtle': '#EFF1E6', // Hover sutil
+  fg: '#373F51', // Charcoal Blue, texto principal (10:1)
+  'fg-muted': '#646B7D', // Texto secundário (5.1:1)
+  'fg-subtle': '#8A90A0', // Placeholders, decorativo
+  accent: '#F4743B', // Atomic Tangerine, só preenchimento
+  'accent-hover': '#E5612A',
+  'accent-light': '#FDE3D6',
+  'accent-foreground': '#1B1B1E', // Texto sobre tangerine (6:1)
+  'accent-text': '#CA460B', // Tangerine para texto/links (4.6:1)
+  secondary: '#58A4B0', // Pacific Blue
+  'secondary-hover': '#4A93A0',
+  'secondary-light': '#DCEEF0',
+  'secondary-foreground': '#1B1B1E',
+  'secondary-text': '#3F7B84', // Pacific para texto (4.6:1)
+  success: '#2F7A52',
+  'success-hover': '#276645',
+  'success-light': '#DDF0E4',
+  'success-foreground': '#FFFFFF',
+  warning: '#E8A33D',
+  'warning-hover': '#D48F2A',
+  'warning-light': '#FBEED6',
+  'warning-foreground': '#1B1B1E',
+  error: '#C93A3A',
+  'error-hover': '#B03030',
+  'error-light': '#F8DEDE',
+  'error-foreground': '#FFFFFF',
+  border: '#E3E6DA',
+  'border-strong': '#C9CDBF',
+  'border-subtle': '#EFF1E6',
+  overlay: 'rgba(27, 27, 30, 0.5)',
+  'overlay-strong': 'rgba(27, 27, 30, 0.7)',
 } as const;
 
 // ============================================================================
@@ -53,44 +46,37 @@ export const lightColors = {
 // ============================================================================
 
 export const darkColors = {
-  // Backgrounds
-  bg: '#1A1816',            // Quase preto quente
-  'bg-elevated': '#23201D', // Cards, modais
-  'bg-subtle': '#2D2A27',   // Hover states
-
-  // Foregrounds
-  fg: '#F0EDE8',            // Off-white quente
-  'fg-muted': '#9A938A',    // Texto secundário
-  'fg-subtle': '#6B6560',   // Placeholders
-
-  // Brand / Accent
-  accent: '#D49A6A',        // Terracota claro
-  'accent-hover': '#E0A878',
-  'accent-light': '#3D2E25',
-  'accent-foreground': '#1A1816',
-
-  // Semantic
-  success: '#8AB86C',       // Verde-oliva claro
-  'success-hover': '#98C47A',
-  'success-light': '#2D3A25',
-  'success-foreground': '#1A1816',
-
-  warning: '#E0B85A',       // Âmbar claro
-  'warning-hover': '#E8C46A',
-  'warning-light': '#3D3625',
-  'warning-foreground': '#1A1816',
-
-  error: '#D48A6A',         // Terracota claro
-  'error-hover': '#E09878',
-  'error-light': '#3D2A25',
-  'error-foreground': '#FAF8F5',
-
-  // Borders
-  border: '#3A3530',        // Divisores
-  'border-strong': '#4A443D', // Focus rings
-  'border-subtle': '#2D2A27', // Bordas sutis
-
-  // Overlay
+  bg: '#1B1B1E', // Carbon Black
+  'bg-elevated': '#262A33',
+  'bg-subtle': '#2F3440',
+  fg: '#F9FBF2', // Ivory
+  'fg-muted': '#A3A8B4',
+  'fg-subtle': '#737A8A',
+  accent: '#F4743B', // Tangerine funciona como texto no escuro (6:1)
+  'accent-hover': '#F78A57',
+  'accent-light': '#3A2A22',
+  'accent-foreground': '#1B1B1E',
+  'accent-text': '#F4743B',
+  secondary: '#58A4B0',
+  'secondary-hover': '#6FB6C1',
+  'secondary-light': '#1F3A3F',
+  'secondary-foreground': '#1B1B1E',
+  'secondary-text': '#6FB6C1',
+  success: '#5DBB86',
+  'success-hover': '#74C897',
+  'success-light': '#1E3528',
+  'success-foreground': '#1B1B1E',
+  warning: '#F0B455',
+  'warning-hover': '#F4C273',
+  'warning-light': '#3A2F1C',
+  'warning-foreground': '#1B1B1E',
+  error: '#E06060',
+  'error-hover': '#E87A7A',
+  'error-light': '#3D2222',
+  'error-foreground': '#1B1B1E',
+  border: '#343946',
+  'border-strong': '#454B5A',
+  'border-subtle': '#2F3440',
   overlay: 'rgba(0, 0, 0, 0.6)',
   'overlay-strong': 'rgba(0, 0, 0, 0.8)',
 } as const;
@@ -100,9 +86,29 @@ export const darkColors = {
 // ============================================================================
 
 export const fonts = {
-  display: 'var(--font-syne, "Syne", system-ui, sans-serif)',
-  body: 'var(--font-dm-sans, "DM Sans", system-ui, sans-serif)',
-  mono: 'var(--font-jetbrains-mono, "JetBrains Mono", monospace)',
+  // Web usa a família do @fontsource; nativo usa os nomes registrados no expo-font
+  display: '"Comfortaa", ui-rounded, system-ui, sans-serif',
+  body: '"Poppins", system-ui, sans-serif',
+  mono: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+} as const;
+
+/** Nomes de família para React Native (cada peso é uma família no expo-font) */
+export const nativeFonts = {
+  display: 'Comfortaa_700Bold',
+  displayMedium: 'Comfortaa_500Medium',
+  body: 'Poppins_400Regular',
+  bodyMedium: 'Poppins_500Medium',
+  bodySemibold: 'Poppins_600SemiBold',
+  bodyBold: 'Poppins_700Bold',
+} as const;
+
+/** Paleta crua da marca */
+export const brand = {
+  tangerine: '#F4743B',
+  ivory: '#F9FBF2',
+  pacific: '#58A4B0',
+  charcoal: '#373F51',
+  carbon: '#1B1B1E',
 } as const;
 
 export const fontWeights = {
@@ -113,18 +119,18 @@ export const fontWeights = {
 } as const;
 
 export const fontSizes = {
-  // Display (Syne)
+  // Display (Comfortaa)
   'display-xl': 'clamp(2.5rem, 5vw, 4rem)',
   'display-lg': 'clamp(2rem, 4vw, 3rem)',
   'display-md': 'clamp(1.5rem, 3vw, 2.25rem)',
   'display-sm': 'clamp(1.25rem, 2.5vw, 1.75rem)',
 
-  // Headings (Syne)
+  // Headings (Comfortaa)
   'heading-lg': '1.5rem',
   'heading-md': '1.25rem',
   'heading-sm': '1.125rem',
 
-  // Body (DM Sans)
+  // Body (Poppins)
   'body-lg': '1.125rem',
   'body-md': '1rem',
   'body-sm': '0.875rem',

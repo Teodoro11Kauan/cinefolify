@@ -7,7 +7,7 @@ if (!apiKey) {
   console.warn('TMDB API Key not configured');
 }
 
-interface TMDBConfig {
+export interface TMDBConfig {
   baseUrl: string;
   imageBaseUrl: string;
   apiKey: string;
@@ -27,10 +27,10 @@ async function tmdbFetch<T>(endpoint: string, params: Record<string, string> = {
 
   const response = await fetch(url.toString());
   if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
+    const error = await response.json().catch(() => ({})) as { status_message?: string };
     throw new Error(`TMDB API Error: ${response.status} - ${error.status_message || response.statusText}`);
   }
-  return response.json();
+  return response.json() as Promise<T>;
 }
 
 export const tmdb = {
