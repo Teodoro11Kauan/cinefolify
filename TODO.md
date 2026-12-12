@@ -61,26 +61,26 @@ tags: [cinefolify, todo, backlog, sprint]
 ### Listas do Usuário (UserTitles)
 - [ ] ⚪ Tela "Minhas Listas" (tabs: Assistidos | Assistindo | Interesse)
 - [ ] ⚪ Adicionar título → Modal: status, progresso (season/ep), nota, critérios, notas privadas
-- [ ] ⚪ Editar progresso (swipe episode → watched, quick-add season)
+- [x] 🟢 Editar progresso: marcar episódio, temporada inteira e "próximo episódio" (swipe fica para depois)
 - [ ] ⚪ Filtros: gênero, ano, status, nota, "não assistidos"
 - [ ] ⚪ Ordenação: recém adicionado, nota, título, data lançamento, progresso
 - [ ] ⚪ Estatísticas: total, tempo assistido, gêneros favoritos, ano favorito
 - [ ] ⚪ Export/Import listas (JSON)
 
 ### Reviews
-- [ ] ⚪ Tela de Review (título inteiro OU episódio específico)
+- [x] 🟢 Tela de Review (título inteiro OU episódio específico)
 - [ ] ⚪ Editor Markdown completo (toolbar, preview split, auto-save draft)
-- [ ] ⚪ Nota geral (0-10, step 0.5) + Critérios (globais + custom, drag-reorder)
-- [ ] ⚪ Spoiler toggle + Visibilidade (Público/Seguidores/Privado)
+- [ ] 🟡 Nota geral (0-10, step 0.5) pronta; critérios pendentes
+- [x] 🟢 Spoiler toggle + Visibilidade (Público/Seguidores/Privado)
 - [ ] ⚪ Preview antes de publicar
-- [ ] ⚪ Editar/Excluir review própria
+- [ ] 🟡 Editar/Excluir review própria (excluir pronto; editar falta)
 - [ ] ⚪ Like/Unlike + Comment thread
 - [ ] ⚪ Share nativo (Web Share API / React Native Share)
 
 ### Teorias (Canvas + Markdown)
-- [ ] ⚪ Aba "Teorias" na tela do título
+- [x] 🟢 Aba "Teorias" na tela do título
 - [ ] ⚪ Lista de teorias do usuário para aquele título
-- [ ] ⚪ Criar teoria: escolher Canvas ou Markdown
+- [ ] 🟡 Criar teoria: Markdown pronto; Canvas pendente (Tldraw não roda em RN)
 - [ ] ⚪ **Canvas (Tldraw):** notes, arrows, shapes, images, text, zoom/pan, shortcuts
 - [ ] ⚪ Auto-save (debounce 2s) → Supabase
 - [ ] ⚪ Export: PNG, SVG, JSON, Markdown
