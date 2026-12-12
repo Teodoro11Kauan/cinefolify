@@ -59,8 +59,8 @@ function useAuth() {
 // Generic Supabase Query Hooks
 // ============================================================================
 
-// Recebe `unknown` e faz cast para T: os embeds com profiles só são inferidos
-// depois de regenerar db.types (pnpm db:types) com as FKs novas.
+// Recebe `unknown` e faz cast para T (vários selects usam embeds/aliases que
+// o tipo gerado não descreve bem).
 type SupabaseResult = PromiseLike<{ data: unknown; error: any }>;
 
 export function useSupabaseQuery<T>(
@@ -172,7 +172,7 @@ export function useTitle(type: 'movie' | 'tv' | null, tmdbId: number | null) {
       const details = type === 'movie' ? await tmdb.getMovieDetails(tmdbId!) : await tmdb.getTVDetails(tmdbId!);
       const row = tmdbToTitleRow(type!, details);
 
-      const { data: saved } = await (supabase.rpc as any)('upsert_title', { p_title: row });
+      const { data: saved } = await supabase.rpc('upsert_title', { p_title: row as any });
       if (saved?.id) return saved as TitleRow;
       // Falhou a gravação: usa o cache antigo se houver, senão só o TMDB
       if (cached) return { ...cached, ...row };
@@ -787,8 +787,7 @@ export type FeedItem = {
 export function useFeed(userId: string | null) {
   return useSupabaseQuery<FeedItem[]>(
     ['feed', userId],
-    // get_feed vem da migration 20261211120000 (ainda fora do db.types gerado)
-    () => (supabase.rpc as any)('get_feed', { p_user_id: userId, p_limit: 50 }),
+    () => supabase.rpc('get_feed', { p_user_id: userId!, p_limit: 50 }),
     { enabled: !!userId, refetchInterval: 30000 }
   );
 }
