@@ -28,11 +28,11 @@ const STATUS_COLORS = {
 
 type ListStatus = 'watched' | 'watching' | 'interested';
 
-function StatCard({ label, value, icon: Icon, color }: { label: string; value: string | number; icon: React.ComponentType<{ style?: any }>; color: string }) {
+function StatCard({ label, value, icon: Icon, color }: { label: string; value: string | number; icon: React.ComponentType<{ size?: number; color?: string }>; color: string }) {
   return (
     <Card className="p-4 flex-1 min-w-[80px]">
       <View style={styles.statsRow}>
-        <Icon style={{ width: 20, height: 20, color } as any} />
+        <Icon size={20} color={color} />
         <UIText style={styles.statLabel}>{label}</UIText>
       </View>
       <UIText style={styles.statValue}>{value}</UIText>
@@ -60,7 +60,7 @@ function TitleListItem({ item, onPress, onEdit, onDelete, status }: { item: any;
           <Image source={{ uri: posterUrl }} style={styles.poster} resizeMode="cover" />
         ) : (
           <View style={[styles.poster, styles.posterPlaceholder]}>
-            <Film style={{ width: 32, height: 32, color: '#8A90A0' } as any} />
+            <Film size={32} color={'#8A90A0'} />
           </View>
         )}
         <View style={styles.statusBadge}>
@@ -85,7 +85,7 @@ function TitleListItem({ item, onPress, onEdit, onDelete, status }: { item: any;
             {title.title}
           </UIText>
           <TouchableOpacity onPress={onEdit} style={styles.actionBtn} activeOpacity={0.7}>
-            <Edit style={{ width: 16, height: 16, color: '#8A90A0' } as any} />
+            <Edit size={16} color={'#8A90A0'} />
           </TouchableOpacity>
         </View>
         <View style={styles.meta}>
@@ -118,7 +118,7 @@ function TitleListItem({ item, onPress, onEdit, onDelete, status }: { item: any;
         )}
       </View>
       <TouchableOpacity onPress={onDelete} style={styles.deleteBtn} activeOpacity={0.7}>
-        <Trash2 style={{ width: 20, height: 20, color: '#F4743B' } as any} />
+        <Trash2 size={20} color={'#F4743B'} />
       </TouchableOpacity>
     </TouchableOpacity>
   );
@@ -244,11 +244,11 @@ export default function ListsScreen() {
                 onPress={() => setActiveTab(status)}
                 style={[styles.statTab, isActive && styles.statTabActive]}
               >
-                <Icon style={[{ width: 16, height: 16, marginRight: 4, color: isActive ? '#F4743B' : '#8A90A0' }] as any} />
-                <UIText style={[{ fontSize: 14, fontWeight: '500', color: isActive ? '#F4743B' : '#646B7D' }] as any}>
+                <Icon size={16} color={isActive ? '#CA460B' : '#8A90A0'} style={{ marginRight: 4 }} />
+                <UIText style={[{ fontSize: 14, fontWeight: '500', color: isActive ? '#CA460B' : '#646B7D' }] as any}>
                   {STATUS_LABELS[status]}
                 </UIText>
-                <UIText style={[{ fontSize: 14, fontWeight: '700', marginLeft: 8, color: isActive ? '#F4743B' : '#8A90A0' }] as any}>
+                <UIText style={[{ fontSize: 14, fontWeight: '700', marginLeft: 8, color: isActive ? '#CA460B' : '#8A90A0' }] as any}>
                   {stats[status]}
                 </UIText>
               </TouchableOpacity>

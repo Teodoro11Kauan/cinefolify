@@ -6,7 +6,7 @@ import { cn } from '@cinefolify/core/utils';
 import { buttonVariants, type ButtonVariants } from '@cinefolify/ui/tokens';
 import { motion, type HTMLMotionProps } from 'motion/react';
 
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement>, ButtonVariants {
+interface ButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'onDrag' | 'onDragStart' | 'onDragEnd' | 'onAnimationStart' | 'onAnimationEnd' | 'onAnimationIteration'>, ButtonVariants {
   asChild?: boolean;
   loading?: boolean;
   leftIcon?: React.ReactNode;
@@ -48,7 +48,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
         ref={ref}
         className={baseClass}
         disabled={isDisabled}
-        style={style}
+        style={style as React.ComponentProps<typeof motion.button>['style']}
         {...tapAnimation}
         {...props}
       >

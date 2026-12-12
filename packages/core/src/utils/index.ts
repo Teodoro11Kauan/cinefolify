@@ -1,11 +1,23 @@
 import { clsx, type ClassValue } from 'clsx';
-import { twMerge } from 'tailwind-merge';
+import { extendTailwindMerge } from 'tailwind-merge';
 import { format, formatDistanceToNow, parseISO, isValid } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { countWatched, parseProgress } from './progress';
 
 /**
  * Combina className com tailwind-merge
  */
+// Os tamanhos de texto do preset (text-body-md, text-heading-sm...) precisam ser
+// declarados: sem isso o tailwind-merge acha que são cores e descarta o tamanho
+// quando aparece junto de text-fg.
+const twMerge = extendTailwindMerge({
+  extend: {
+    classGroups: {
+      'font-size': [{ text: ['display-xl', 'display-lg', 'display-md', 'display-sm', 'heading-lg', 'heading-md', 'heading-sm', 'body-lg', 'body-md', 'body-sm', 'caption'] }],
+    },
+  },
+});
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
@@ -94,9 +106,9 @@ export function formatDuration(minutes: number | null | undefined): string {
 /**
  * Calcula tempo de visualização baseado no progresso
  */
-export function calculateWatchTime(progress: any, episodeRuntime?: number): string {
+export function calculateWatchTime(progress: unknown, episodeRuntime?: number): string {
   if (!progress) return '0m';
-  const watchedEpisodes = progress.watched_episodes?.length || 0;
+  const watchedEpisodes = countWatched(parseProgress(progress));
   const runtime = episodeRuntime || 45; // default 45min per episode
   const totalMinutes = watchedEpisodes * runtime;
   return formatDuration(totalMinutes);
@@ -190,3 +202,5 @@ export async function retry<T>(
   }
   throw lastError!;
 }
+
+export * from './progress';

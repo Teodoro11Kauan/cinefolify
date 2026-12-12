@@ -86,10 +86,9 @@ function FeedItem({ item, onLike, onComment, onShare, onBookmark, onReport }: an
       <View style={styles.actions}>
         <TouchableOpacity onPress={onLike} style={styles.actionBtn} activeOpacity={0.7}>
           <Heart
-            style={[
-              { width: 20, height: 20 },
-              item.user_like ? { color: '#F4743B', fill: '#F4743B' } : { color: '#8A90A0' }
-            ] as any}
+            size={20}
+            color={item.user_like ? '#F4743B' : '#8A90A0'}
+            fill={item.user_like ? '#F4743B' : 'none'}
           />
           <UIText style={[
             styles.actionText,
@@ -100,7 +99,7 @@ function FeedItem({ item, onLike, onComment, onShare, onBookmark, onReport }: an
         </TouchableOpacity>
         <TouchableOpacity onPress={onComment} style={styles.actionBtn} activeOpacity={0.7}>
           <MessageSquare
-            style={{ width: 20, height: 20, color: '#8A90A0' } as any}
+            size={20} color={'#8A90A0'}
           />
           <UIText style={[styles.actionText, { color: '#8A90A0' }]}>
             {item.comments_count || 0}
@@ -108,17 +107,17 @@ function FeedItem({ item, onLike, onComment, onShare, onBookmark, onReport }: an
         </TouchableOpacity>
         <TouchableOpacity onPress={onShare} style={styles.actionBtn} activeOpacity={0.7}>
           <Share2
-            style={{ width: 20, height: 20, color: '#8A90A0' } as any}
+            size={20} color={'#8A90A0'}
           />
         </TouchableOpacity>
         <TouchableOpacity onPress={onBookmark} style={styles.actionBtn} activeOpacity={0.7}>
           <Bookmark
-            style={{ width: 20, height: 20, color: '#8A90A0' } as any}
+            size={20} color={'#8A90A0'}
           />
         </TouchableOpacity>
         <TouchableOpacity onPress={onReport} style={[styles.actionBtn, styles.actionBtnRight]} activeOpacity={0.7}>
           <MoreHorizontal
-            style={{ width: 20, height: 20, color: '#8A90A0' } as any}
+            size={20} color={'#8A90A0'}
           />
         </TouchableOpacity>
       </View>
@@ -224,7 +223,7 @@ export default function FeedScreen() {
         ListEmptyComponent={
           <Box className="flex-1 items-center justify-center p-8">
             <Heart
-            style={{ width: 64, height: 64, color: '#8A90A0', opacity: 0.5 } as any}
+            size={64} color={'#8A90A0'} opacity={0.5}
           />
             <UIText style={styles.emptyTitle}>
               Feed vazio

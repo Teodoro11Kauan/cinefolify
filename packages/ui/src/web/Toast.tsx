@@ -194,7 +194,7 @@ const ToastContext = createContext<ToastContextType | null>(null);
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<ToastContainerProps['toasts']>([]);
 
-  const toast = useCallback((options) => {
+  const toast = useCallback((options: Omit<ToastContainerProps['toasts'][0], 'id'>) => {
     const id = Math.random().toString(36).slice(2, 9);
     setToasts((prev) => [...prev, { ...options, id }]);
     return id;

@@ -5,7 +5,8 @@ import { cn } from '@cinefolify/core/utils';
 import { badgeVariants, type BadgeVariants } from '@cinefolify/ui/tokens';
 import { motion } from 'motion/react';
 
-interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement>, BadgeVariants {
+interface BadgeProps extends Omit<React.HTMLAttributes<HTMLSpanElement>, 'onDrag' | 'onDragStart' | 'onDragEnd' | 'onAnimationStart' | 'onAnimationEnd' | 'onAnimationIteration' | 'style'>, BadgeVariants {
+  style?: import('motion/react').MotionStyle;
   asChild?: boolean;
   dot?: boolean;
   dotColor?: string;
@@ -57,7 +58,7 @@ export const Badge = React.forwardRef<HTMLSpanElement, BadgeProps>(
     }
 
     return (
-      <span ref={ref} className={baseClass} {...props}>
+      <span ref={ref} className={baseClass} {...(props as React.HTMLAttributes<HTMLSpanElement>)}>
         {dot && <span className="relative flex h-1.5 w-1.5 rounded-full" style={{ backgroundColor: dotColor }} />}
         {children}
       </span>

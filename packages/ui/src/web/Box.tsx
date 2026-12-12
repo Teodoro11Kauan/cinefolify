@@ -62,7 +62,7 @@ export const Box = React.forwardRef<HTMLDivElement, BoxProps>(
     }
 
     return (
-      <Component ref={ref} className={baseClass} {...props}>
+      <Component ref={ref} className={baseClass} {...(props as React.HTMLAttributes<HTMLDivElement>)}>
         {children}
       </Component>
     );

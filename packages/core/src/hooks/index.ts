@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useQuery, useMutation, useQueryClient, UseQueryOptions, UseMutationOptions } from '@tanstack/react-query';
 import { supabase } from '@cinefolify/api/supabase-client';
 import { tmdb } from '@cinefolify/api/tmdb-client';
-import type { Tables, TablesUpdate } from '@cinefolify/core/db.types';
+import type { Json, Tables, TablesInsert, TablesUpdate } from '@cinefolify/core/db.types';
+import { countWatched, parseProgress, setEpisodes } from '@cinefolify/core/utils';
 import type { TMDBMedia, TMDBMovieDetails, TMDBTVDetails, TMDBSeasonDetails, TMDBEpisodeDetails } from '@cinefolify/api/tmdb-client';
 
 // ============================================================================
@@ -413,10 +414,11 @@ export function useAddToList() {
   const queryClient = useQueryClient();
   return useSupabaseMutation(
     async (input: { user_id: string; title_id: number; status: UserTitleRow['status']; progress?: any }) => {
-      return supabase.from('user_titles').upsert(input, { onConflict: 'user_id,title_id' });
+      return supabase.from('user_titles').upsert(input, { onConflict: 'user_id,title_id' }).select().single();
     },
     {
-      onSuccess: () => {
+      onSuccess: (row: any) => {
+        if (row) queryClient.setQueryData(['user-title', row.user_id, row.title_id], row);
         queryClient.invalidateQueries({ queryKey: ['user-titles'] });
       },
     }
@@ -431,6 +433,69 @@ export function useUpdateProgress() {
     },
     {
       onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['user-titles'] });
+      },
+    }
+  );
+}
+
+/**
+ * Marca/desmarca episódios. Cria a linha em user_titles se o título ainda não
+ * estiver na lista (status "watching"), e vira "watched" quando o total visto
+ * alcança `totalEpisodes`. Atualiza a tela na hora e desfaz se o banco recusar.
+ */
+export function useSetEpisodesWatched() {
+  const queryClient = useQueryClient();
+  type Vars = {
+    userId: string;
+    titleId: number;
+    season: number;
+    episodes: number[];
+    watched: boolean;
+    totalEpisodes?: number | null;
+  };
+  type Ctx = { key: readonly unknown[]; previous: UserTitleRow | null | undefined };
+  return useSupabaseMutation<UserTitleRow, Vars, Ctx>(
+    async ({ userId, titleId, season, episodes, watched, totalEpisodes }) => {
+      const key = ['user-title', userId, titleId] as const;
+      // Usa o valor otimista do cache (já com a marcação) como base
+      const current = queryClient.getQueryData<UserTitleRow | null>(key);
+      const progress = current ? parseProgress(current.progress) : setEpisodes(parseProgress(null), season, episodes, watched);
+      const total = countWatched(progress);
+      const done = !!totalEpisodes && total >= totalEpisodes;
+      const status: UserTitleRow['status'] = done ? 'watched' : 'watching';
+      return supabase
+        .from('user_titles')
+        .upsert(
+          {
+            user_id: userId,
+            title_id: titleId,
+            status,
+            progress: progress as unknown as Json,
+            started_at: current?.started_at ?? new Date().toISOString(),
+            finished_at: done ? current?.finished_at ?? new Date().toISOString() : null,
+          },
+          { onConflict: 'user_id,title_id' }
+        )
+        .select()
+        .single();
+    },
+    {
+      onMutate: async ({ userId, titleId, season, episodes, watched }) => {
+        const key = ['user-title', userId, titleId] as const;
+        await queryClient.cancelQueries({ queryKey: key });
+        const previous = queryClient.getQueryData<UserTitleRow | null>(key);
+        if (previous) {
+          const next = setEpisodes(parseProgress(previous.progress), season, episodes, watched);
+          queryClient.setQueryData(key, { ...previous, progress: next as unknown as Json });
+        }
+        return { key, previous };
+      },
+      onError: (_e, _v, ctx) => {
+        if (ctx) queryClient.setQueryData(ctx.key, ctx.previous);
+      },
+      onSuccess: (row, _v, ctx) => {
+        if (ctx && row) queryClient.setQueryData(ctx.key, row);
         queryClient.invalidateQueries({ queryKey: ['user-titles'] });
       },
     }
@@ -530,10 +595,25 @@ export function useUserReviews(userId: string | null) {
 export function useCreateReview() {
   const queryClient = useQueryClient();
   return useSupabaseMutation(
-    async (review: any) => supabase.from('reviews').insert(review).select().single(),
+    async (review: TablesInsert<'reviews'>) => supabase.from('reviews').insert(review).select().single(),
     {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['reviews'] });
+        queryClient.invalidateQueries({ queryKey: ['feed'] });
+      },
+    }
+  );
+}
+
+export function useDeleteReview() {
+  const queryClient = useQueryClient();
+  return useSupabaseMutation(
+    // RLS só deixa apagar a própria review
+    async (reviewId: string) => supabase.from('reviews').delete().eq('id', reviewId),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['reviews'] });
+        queryClient.invalidateQueries({ queryKey: ['feed'] });
       },
     }
   );
@@ -626,10 +706,11 @@ export function useUserTheories(userId: string | null) {
 export function useCreateTheory() {
   const queryClient = useQueryClient();
   return useSupabaseMutation(
-    async (theory: any) => supabase.from('theories').insert(theory).select().single(),
+    async (theory: TablesInsert<'theories'>) => supabase.from('theories').insert(theory).select().single(),
     {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['theories'] });
+        queryClient.invalidateQueries({ queryKey: ['feed'] });
       },
     }
   );

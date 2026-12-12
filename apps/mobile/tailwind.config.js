@@ -1,16 +1,14 @@
-const { createGlobPatternsForDependencies } = require('@nx/react/tailwind');
 const { join } = require('path');
-const sharedConfig = require('@cinefolify/config/tailwind/preset');
+const shared = require('@cinefolify/config/tailwind/preset');
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  ...sharedConfig,
+  presets: [require('nativewind/preset'), shared],
+  // No app o tema segue o sistema (claro/escuro)
+  darkMode: 'media',
   content: [
-    join(__dirname, '{src,app}/**/*.{ts,tsx}'),
-    ...createGlobPatternsForDependencies(__dirname),
-  ],
-  plugins: [
-    require('@tailwindcss/forms'),
-    require('@tailwindcss/typography'),
+    join(__dirname, 'app/**/*.{ts,tsx}'),
+    join(__dirname, 'src/**/*.{ts,tsx}'),
+    join(__dirname, '../../packages/ui/src/native/**/*.{ts,tsx}'),
   ],
 };

@@ -30,7 +30,7 @@ function SearchResultItem({ item, onPress }: { item: TMDBMedia; onPress: () => v
           <Image source={{ uri: posterUrl }} style={styles.poster} resizeMode="cover" />
         ) : (
           <View style={[styles.poster, styles.posterPlaceholder]}>
-            <Film style={{ width: 32, height: 32, color: '#8A90A0' } as any} />
+            <Film size={32} color={'#8A90A0'} />
           </View>
         )}
         <View style={styles.mediaBadge}>
@@ -59,7 +59,7 @@ function SearchResultItem({ item, onPress }: { item: TMDBMedia; onPress: () => v
           </UIText>
         )}
       </View>
-      <ChevronRight style={{ width: 20, height: 20, color: '#8A90A0', marginTop: 8 } as any} />
+      <ChevronRight size={20} color={'#8A90A0'} style={{ marginTop: 8 }} />
     </TouchableOpacity>
   );
 }
@@ -139,7 +139,7 @@ export default function SearchScreen() {
   if (!query && recentSearches.length === 0) {
     return (
       <View style={styles.emptyContainer}>
-        <Search style={{ width: 64, height: 64, color: '#8A90A0', opacity: 0.5, marginBottom: 16 } as any} />
+        <Search size={64} color={'#8A90A0'} style={{ opacity: 0.5, marginBottom: 16 }} />
         <UIText style={styles.emptyTitle}>
           Descubra filmes e séries
         </UIText>
@@ -153,7 +153,7 @@ export default function SearchScreen() {
   return (
     <Box className="flex-1 bg-bg p-4" style={{ flex: 1 }}>
       <View style={styles.searchBar}>
-        <Search style={{ width: 20, height: 20, color: '#8A90A0', position: 'absolute', left: 16, top: '50%', marginTop: -10 } as any} />
+        <Search size={20} color={'#8A90A0'} style={{ position: 'absolute', left: 16, top: '50%', marginTop: -10 }} />
         <Input
           value={query}
           onChangeText={setQuery}
@@ -164,7 +164,7 @@ export default function SearchScreen() {
         />
         {query && (
           <TouchableOpacity onPress={clearQuery} style={styles.clearBtn}>
-            <X style={{ width: 20, height: 20, color: '#8A90A0' } as any} />
+            <X size={20} color={'#8A90A0'} />
           </TouchableOpacity>
         )}
       </View>
@@ -193,7 +193,7 @@ export default function SearchScreen() {
                 }}
                 style={styles.recentItem}
               >
-                <Search style={{ width: 20, height: 20, color: '#8A90A0', marginRight: 12 } as any} />
+                <Search size={20} color={'#8A90A0'} style={{ marginRight: 12 }} />
                 <UIText style={styles.recentItemText}>{item}</UIText>
               </TouchableOpacity>
             )}
@@ -205,7 +205,7 @@ export default function SearchScreen() {
         <SearchSkeleton />
       ) : results.length === 0 && query ? (
         <View style={styles.emptyContainer}>
-          <Film style={{ width: 64, height: 64, color: '#8A90A0', opacity: 0.5, marginBottom: 16 } as any} />
+          <Film size={64} color={'#8A90A0'} style={{ opacity: 0.5, marginBottom: 16 }} />
           <UIText style={styles.emptyTitle}>
             Nenhum resultado
           </UIText>

@@ -129,13 +129,16 @@ export default function ProfileScreen() {
           <View style={styles.avatarSection}>
             <View style={styles.avatarWrapper}>
               <Avatar
-                source={avatarSource || editableProfile.avatar_url || profile?.avatar_url ? { uri: avatarSource || editableProfile.avatar_url || profile?.avatar_url } : undefined}
+                source={(() => {
+                  const uri = avatarSource || editableProfile.avatar_url || profile?.avatar_url;
+                  return uri ? { uri } : undefined;
+                })()}
                 fallback={displayName.charAt(0).toUpperCase()}
                 size="xl"
               />
               {editing && (
                 <TouchableOpacity onPress={handleAvatarPick} style={styles.avatarEditBtn} activeOpacity={0.8}>
-                  <Camera style={{ width: 20, height: 20, color: '#F9FBF2' } as any} />
+                  <Camera size={20} color={'#F9FBF2'} />
                 </TouchableOpacity>
               )}
             </View>
@@ -209,7 +212,7 @@ export default function ProfileScreen() {
                   onPress={() => setActiveTab(tab.key)}
                   style={[styles.tabBtn, activeTab === tab.key && styles.tabBtnActive]}
                 >
-                  <Icon style={{ width: 20, height: 20, marginRight: 4, color: activeTab === tab.key ? '#F4743B' : '#8A90A0' } as any} />
+                  <Icon size={20} color={activeTab === tab.key ? '#F4743B' : '#8A90A0'} style={{ marginRight: 4 }} />
                   <UIText className={cn('text-body-sm font-medium', activeTab === tab.key ? 'text-accent-text' : 'text-fg')}>
                     {tab.label}
                   </UIText>
@@ -222,7 +225,7 @@ export default function ProfileScreen() {
             <View style={styles.tabContent}>
               {userReviews?.length === 0 ? (
                 <Box className="py-12 items-center">
-                  <Heart style={{ width: 48, height: 48, color: '#8A90A0', opacity: 0.5 } as any} />
+                  <Heart size={48} color={'#8A90A0'} style={{ opacity: 0.5 }} />
                   <UIText className="text-body-md text-fg-muted text-center">
                     Nenhuma review publicada ainda
                   </UIText>
@@ -272,7 +275,7 @@ export default function ProfileScreen() {
             <View style={styles.tabContent}>
               {userTheories?.length === 0 ? (
                 <Box className="py-12 items-center">
-                  <Lightbulb style={{ width: 48, height: 48, color: '#8A90A0', opacity: 0.5 } as any} />
+                  <Lightbulb size={48} color={'#8A90A0'} style={{ opacity: 0.5 }} />
                   <UIText className="text-body-md text-fg-muted text-center">
                     Nenhuma teoria publicada ainda
                   </UIText>
@@ -317,7 +320,7 @@ export default function ProfileScreen() {
                 return (
                   <View key={status} style={styles.listSection}>
                     <View style={styles.listSectionHeader}>
-                      <Icon style={{ width: 16, height: 16, marginRight: 8, color: status === 'watched' ? '#2F7A52' : status === 'watching' ? '#F4743B' : '#E8A33D' } as any} />
+                      <Icon size={16} color={status === 'watched' ? '#2F7A52' : status === 'watching' ? '#F4743B' : '#E8A33D'} style={{ marginRight: 8 }} />
                       <UIText className="text-body-sm font-semibold text-fg">{status.charAt(0).toUpperCase() + status.slice(1)}</UIText>
                       <UIText className="text-body-xs text-fg-muted">{list.length}</UIText>
                     </View>
@@ -347,7 +350,7 @@ export default function ProfileScreen() {
               })}
               {userTitles?.length === 0 && (
                 <Box className="py-12 items-center">
-                  <BookOpen style={{ width: 48, height: 48, color: '#8A90A0', opacity: 0.5 } as any} />
+                  <BookOpen size={48} color={'#8A90A0'} style={{ opacity: 0.5 }} />
                   <UIText className="text-body-md text-fg-muted text-center">
                     Suas listas estão vazias
                   </UIText>

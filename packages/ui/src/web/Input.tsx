@@ -5,7 +5,8 @@ import { cn } from '@cinefolify/core/utils';
 import { inputVariants, type InputVariants } from '@cinefolify/ui/tokens';
 import { motion } from 'motion/react';
 
-interface InputProps extends React.InputHTMLAttributes<HTMLInputElement>, InputVariants {
+interface InputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, 'size' | 'onDrag' | 'onDragStart' | 'onDragEnd' | 'onAnimationStart' | 'onAnimationEnd' | 'onAnimationIteration' | 'style'>, InputVariants {
+  style?: import('motion/react').MotionStyle;
   label?: string;
   hint?: string;
   error?: string;
@@ -39,11 +40,13 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
     const hintId = hint ? `${inputId}-hint` : undefined;
     const describedBy = [errorId, hintId].filter(Boolean).join(' ') || undefined;
 
+    const innerRef = React.useRef<HTMLInputElement>(null);
+    React.useImperativeHandle(ref, () => innerRef.current as HTMLInputElement);
     const [isFocused, setIsFocused] = React.useState(false);
     const [hasValue, setHasValue] = React.useState(false);
 
     React.useEffect(() => {
-      const input = ref.current;
+      const input = innerRef.current;
       if (input) {
         setHasValue(input.value.length > 0);
       }
@@ -77,7 +80,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
           )}
 
           <motion.input
-            ref={ref}
+            ref={innerRef}
             id={inputId}
             type={type}
             disabled={disabled}

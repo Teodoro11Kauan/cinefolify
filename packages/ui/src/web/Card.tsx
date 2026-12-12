@@ -6,7 +6,8 @@ import { cn } from '@cinefolify/core/utils';
 import { cardVariants, type CardVariants } from '@cinefolify/ui/tokens';
 import { motion } from 'motion/react';
 
-interface CardProps extends React.HTMLAttributes<HTMLDivElement>, CardVariants {
+interface CardProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'onDrag' | 'onDragStart' | 'onDragEnd' | 'onAnimationStart' | 'onAnimationEnd' | 'onAnimationIteration' | 'style'>, CardVariants {
+  style?: import('motion/react').MotionStyle;
   asChild?: boolean;
   animate?: boolean;
 }
@@ -35,7 +36,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
       );
     }
 
-    return <Comp ref={ref} className={baseClass} {...props}>{children}</Comp>;
+    return <Comp ref={ref} className={baseClass} {...(props as React.HTMLAttributes<HTMLDivElement>)}>{children}</Comp>;
   }
 );
 

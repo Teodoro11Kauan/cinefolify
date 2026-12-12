@@ -51,7 +51,9 @@
     "onlyBuiltDependencies": [
       "sharp",
       "better-sqlite3",
-      "@tauri-apps/cli"
+      "@tauri-apps/cli",
+      "supabase",
+      "esbuild"
     ]
   }
 }

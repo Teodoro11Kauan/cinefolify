@@ -1,641 +1,716 @@
-import { useState, useCallback, useEffect } from 'react';
-import { View, StyleSheet, ScrollView, TouchableOpacity, Image, FlatList, Alert, Platform } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useFocusEffect } from 'expo-router';
+import { useState, type ReactNode } from 'react';
+import { Alert, Image, Pressable, ScrollView, View } from 'react-native';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
+import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@cinefolify/api/supabase-provider';
-import { useTitle, useUserTitle, useAddToList, useUpdateProgress, useRateTitle, useReviews, useTheories, useCreateReview, useCreateTheory, useTMDBMovieDetails, useTMDBTVDetails, useTMDBSeasonDetails, getTitleName } from '@cinefolify/core/hooks';
 import { tmdb } from '@cinefolify/api/tmdb-client';
-import { Box, Text as UIText, Card, Avatar, Button, Badge, Input, ModalNative as Modal, ActionSheet, Select, RatingStars, ReviewModal, TheoryModal, Skeleton } from '@cinefolify/ui';
-import { cn, formatDate, formatRelativeTime, calculateWatchTime } from '@cinefolify/core/utils';
-import { Heart, MessageSquare, Share2, Bookmark, Plus, Check, Clock, Star, ChevronRight, ChevronDown, Edit, Trash2, Flag, Eye, EyeOff, Film, Tv, PlayCircle, Download, ExternalLink, ArrowLeft, Lightbulb } from 'lucide-react-native';
+import {
+  getTitleName,
+  useAddToList,
+  useCreateReview,
+  useCreateTheory,
+  useDeleteReview,
+  useLikeReview,
+  useReviews,
+  useSetEpisodesWatched,
+  useTheories,
+  useTitle,
+  useTMDBMovieDetails,
+  useTMDBSeasonDetails,
+  useTMDBTVDetails,
+  useUserTitle,
+  type ReviewWithUser,
+  type TheoryWithUser,
+} from '@cinefolify/core/hooks';
+import {
+  cn,
+  countWatched,
+  formatDate,
+  formatRelativeTime,
+  isEpisodeWatched,
+  nextEpisode,
+  parseProgress,
+  watchedInSeason,
+  type WatchProgress,
+} from '@cinefolify/core/utils';
+import {
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  Modal,
+  RatingStars,
+  ReviewModal,
+  Segmented,
+  Skeleton,
+  Text,
+  TheoryModal,
+  useThemeColors,
+  useToast,
+  type ReviewFormData,
+  type TheoryFormData,
+} from '@cinefolify/ui';
 
 const GENRE_MAP: Record<number, string> = {
   28: 'Ação', 12: 'Aventura', 16: 'Animação', 35: 'Comédia', 80: 'Crime',
   99: 'Documentário', 18: 'Drama', 10751: 'Família', 14: 'Fantasia', 36: 'História',
-  27: 'Terror', 10402: 'Música', 9648: 'Mistério', 10749: 'Romance', 878: 'Ficção Científica',
-  10770: 'Cinema TV', 53: 'Thriller', 10752: 'Guerra', 37: 'Faroeste',
+  27: 'Terror', 10402: 'Música', 9648: 'Mistério', 10749: 'Romance', 878: 'Ficção científica',
+  10770: 'Filme de TV', 53: 'Suspense', 10752: 'Guerra', 37: 'Faroeste',
 };
+
+type Status = 'watched' | 'watching' | 'interested';
+const STATUS: Record<Status, { label: string; icon: keyof typeof Ionicons.glyphMap }> = {
+  interested: { label: 'Quero ver', icon: 'bookmark-outline' },
+  watching: { label: 'Assistindo', icon: 'play-circle-outline' },
+  watched: { label: 'Assistido', icon: 'checkmark-circle-outline' },
+};
+
+interface Season {
+  season_number: number;
+  episode_count: number;
+  name?: string;
+  air_date?: string | null;
+  poster_path?: string | null;
+}
+
+type Tab = 'episodes' | 'reviews' | 'theories' | 'details';
 
 export default function TitleDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { user } = useAuth();
+  const { toast } = useToast();
+  const colors = useThemeColors();
 
   // Formato do id: "movie-123" | "tv-456" | "123" (legado, assume filme)
   const rawId = id || '';
   const [prefix, rest] = rawId.includes('-') ? rawId.split('-') : ['movie', rawId];
   const mediaType: 'movie' | 'tv' = prefix === 'tv' ? 'tv' : 'movie';
-  // titleId = id no TMDB (vem da rota); dbId = id interno em `titles`
-  const titleId = parseInt(rest || '0', 10) || 0;
+  const isMovie = mediaType === 'movie';
+  // tmdbId vem da rota; dbId é o id interno em `titles`
+  const tmdbId = parseInt(rest || '0', 10) || 0;
 
-  const [activeTab, setActiveTab] = useState<'details' | 'reviews' | 'theories' | 'seasons'>('details');
-  const [showAddToList, setShowAddToList] = useState(false);
-  const [selectedStatus, setSelectedStatus] = useState<'watched' | 'watching' | 'interested'>('interested');
-  const [showReviewModal, setShowReviewModal] = useState(false);
-  const [showTheoryModal, setShowTheoryModal] = useState(false);
-  const [reviewType, setReviewType] = useState<'title' | 'episode'>('title');
-  const [selectedSeason, setSelectedSeason] = useState<number | null>(null);
-  const [selectedEpisode, setSelectedEpisode] = useState<number | null>(null);
+  const [tab, setTab] = useState<Tab>(isMovie ? 'reviews' : 'episodes');
+  const [statusOpen, setStatusOpen] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [theoryOpen, setTheoryOpen] = useState(false);
 
-  const { data: title, isLoading: titleLoading, error: titleError, refetch: refetchTitle } = useTitle(mediaType, titleId || null);
+  const { data: title, isLoading, error, refetch } = useTitle(mediaType, tmdbId || null);
   const dbId = title?.id ?? null;
-  const { data: userTitle, refetch: refetchUserTitle } = useUserTitle(user?.id || null, dbId);
+  const { data: userTitle } = useUserTitle(user?.id ?? null, dbId);
   const { data: reviews, isLoading: reviewsLoading } = useReviews(dbId, { currentUserId: user?.id ?? null });
   const { data: theories, isLoading: theoriesLoading } = useTheories(dbId);
+  const movieDetails = useTMDBMovieDetails(isMovie ? tmdbId || null : null);
+  const tvDetails = useTMDBTVDetails(!isMovie ? tmdbId || null : null);
+  const details = isMovie ? movieDetails.data : tvDetails.data;
 
-  const isMovie = mediaType === 'movie';
+  const addToList = useAddToList();
+  const createReview = useCreateReview();
+  const createTheory = useCreateTheory();
 
-  const addToListMutation = useAddToList();
-  const updateProgressMutation = useUpdateProgress();
-  const rateTitleMutation = useRateTitle();
-  const createReviewMutation = useCreateReview();
-  const createTheoryMutation = useCreateTheory();
-
-  // Só busca o tipo certo (antes disparava filme E série para todo título)
-  const tmdbMovieDetails = useTMDBMovieDetails(isMovie ? titleId || null : null);
-  const tmdbTVDetails = useTMDBTVDetails(!isMovie ? titleId || null : null);
-
-  useFocusEffect(
-    useCallback(() => {
-      refetchTitle();
-      refetchUserTitle();
-    }, [refetchTitle, refetchUserTitle])
-  );
-
-  const tmdbDetails = isMovie ? tmdbMovieDetails.data : tmdbTVDetails.data;
-  const tmdbLoading = isMovie ? tmdbMovieDetails.isLoading : tmdbTVDetails.isLoading;
-
-  // Sem dbId o título não foi gravado no cache (ex.: falha de rede no upsert)
-  const ensureSaved = () => {
-    if (dbId) return true;
-    Alert.alert('Não foi possível salvar', 'Este título ainda não está disponível. Tente de novo em instantes.');
-    refetchTitle();
-    return false;
+  /** Ações que gravam algo exigem login e o título salvo em `titles`. */
+  const ready = (): boolean => {
+    if (!user) {
+      Alert.alert('Entre para continuar', 'Você precisa de uma conta para salvar listas, reviews e teorias.', [
+        { text: 'Agora não', style: 'cancel' },
+        { text: 'Entrar', onPress: () => router.push('/(auth)/login' as Href) },
+      ]);
+      return false;
+    }
+    if (!dbId) {
+      Alert.alert('Não deu para salvar', 'O título ainda não foi carregado. Tente de novo em instantes.');
+      refetch();
+      return false;
+    }
+    return true;
   };
 
-  const handleAddToList = async () => {
-    if (!user || !ensureSaved()) return;
-    await addToListMutation.mutateAsync({
-      user_id: user.id,
-      title_id: dbId!,
-      status: selectedStatus,
-    });
-    setShowAddToList(false);
-    refetchUserTitle();
-  };
-
-  const handleUpdateProgress = async (progress: any) => {
-    if (!userTitle) return;
-    await updateProgressMutation.mutateAsync({ id: userTitle.id, progress });
-    refetchUserTitle();
-  };
-
-  const handleRate = async (rating: number, criteria: any[]) => {
-    if (!userTitle) return;
-    await rateTitleMutation.mutateAsync({ id: userTitle.id, rating_overall: rating, rating_criteria: criteria });
-    refetchUserTitle();
-  };
-
-  const handleCreateReview = async (reviewData: any) => {
-    if (!ensureSaved()) return;
-    await createReviewMutation.mutateAsync({
-      user_id: user!.id,
-      title_id: dbId!,
-      ...reviewData,
-    });
-    setShowReviewModal(false);
-  };
-
-  const handleCreateTheory = async (theoryData: any) => {
-    if (!ensureSaved()) return;
-    await createTheoryMutation.mutateAsync({
-      user_id: user!.id,
-      title_id: dbId!,
-      ...theoryData,
-    });
-    setShowTheoryModal(false);
-  };
-
-  const genreList = (Array.isArray(title?.genres) ? title.genres : tmdbDetails?.genres ?? []) as { id: number; name: string }[];
-  const genres = genreList.map((g) => GENRE_MAP[g.id] || g.name).join(' • ');
-
-  if (titleLoading) {
-    return <TitleDetailSkeleton />;
-  }
-
-  if (titleError || !title) {
+  if (isLoading) return <TitleSkeleton />;
+  if (error || !title) {
     return (
-      <Box className="flex-1 bg-bg items-center justify-center p-4">
-        <UIText className="text-heading-md font-bold text-fg text-center mb-2">Título não encontrado</UIText>
+      <View className="flex-1 items-center justify-center gap-4 bg-bg p-6">
+        <Text className="text-center text-heading-md">Não encontramos este título</Text>
         <Button variant="secondary" onPress={() => router.back()}>Voltar</Button>
-      </Box>
+      </View>
     );
   }
 
-  const backdropUrl = title.backdrop_path ? tmdb.getBackdropUrl(title.backdrop_path, 'w1280') : null;
-  const posterUrl = title.poster_path ? tmdb.getImageUrl(title.poster_path, 'w342') : null;
-  const year = title.release_date || title.first_air_date ? new Date(title.release_date || title.first_air_date!).getFullYear() : '—';
-  const episodeRunTime = title.episode_run_time && title.episode_run_time.length > 0 ? title.episode_run_time[0] : null;
-  // `titles` não guarda runtime de filme: vem do TMDB
-  const minutes = (isMovie ? (tmdbMovieDetails.data?.runtime ?? null) : null) ?? episodeRunTime;
-  const runtime = minutes ? `${Math.floor(minutes / 60)}h ${minutes % 60}min` : '—';
+  const name = getTitleName(title);
+  const seasons = ((Array.isArray(title.seasons) ? title.seasons : tvDetails.data?.seasons ?? []) as unknown as Season[]).filter(
+    (s) => s.season_number > 0 && s.episode_count > 0
+  );
+  const totalEpisodes = seasons.reduce((n, s) => n + s.episode_count, 0) || title.number_of_episodes || null;
+  const progress = parseProgress(userTitle?.progress);
+
+  const setStatus = async (status: Status) => {
+    setStatusOpen(false);
+    if (!ready()) return;
+    try {
+      await addToList.mutateAsync({ user_id: user!.id, title_id: dbId!, status });
+      toast({ type: 'success', title: `${STATUS[status].label}: salvo na sua lista` });
+    } catch (e: any) {
+      toast({ type: 'error', title: 'Não deu para salvar', description: e?.message });
+    }
+  };
+
+  const submitReview = async (data: ReviewFormData) => {
+    if (!ready()) return;
+    await createReview.mutateAsync({ ...data, user_id: user!.id, title_id: dbId! });
+    setReviewOpen(false);
+    setTab('reviews');
+    toast({ type: 'success', title: 'Review publicada' });
+  };
+
+  const submitTheory = async (data: TheoryFormData) => {
+    if (!ready()) return;
+    await createTheory.mutateAsync({ ...data, user_id: user!.id, title_id: dbId! });
+    setTheoryOpen(false);
+    setTab('theories');
+    toast({ type: 'success', title: 'Teoria salva' });
+  };
+
+  const tabs: { value: Tab; label: string }[] = [
+    ...(!isMovie && seasons.length ? [{ value: 'episodes' as const, label: 'Episódios' }] : []),
+    { value: 'reviews', label: `Reviews${reviews?.length ? ` · ${reviews.length}` : ''}` },
+    { value: 'theories', label: `Teorias${theories?.length ? ` · ${theories.length}` : ''}` },
+    { value: 'details', label: 'Detalhes' },
+  ];
 
   return (
-    <Box className="flex-1 bg-bg" style={{ flex: 1 }}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <View style={styles.hero}>
-          {backdropUrl && (
-            <Image source={{ uri: backdropUrl }} style={styles.backdrop} resizeMode="cover" />
-          )}
-          <View style={styles.heroGradient} />
-          <View style={styles.heroContent}>
-            <TouchableOpacity onPress={() => router.back()} style={styles.backBtn} activeOpacity={0.7}>
-              <ArrowLeft style={{ width: 24, height: 24, color: '#F9FBF2' } as any} />
-            </TouchableOpacity>
-            <View style={styles.titleInfo}>
-              {posterUrl && (
-                <Image source={{ uri: posterUrl }} style={styles.poster} resizeMode="cover" />
-              )}
-              <View style={styles.titleInfo}>
-                <View style={styles.titleHeader}>
-                  <UIText className="text-display-md font-bold text-white" numberOfLines={2}>
-                    {getTitleName(title)}
-                  </UIText>
-                  <View style={styles.typeBadge}>
-                    <UIText className={cn('text-xs font-medium px-2 py-1 rounded', isMovie ? 'bg-accent/90 text-white' : 'bg-success/90 text-white')}>
-                      {isMovie ? 'Filme' : 'Série'}
-                    </UIText>
-                  </View>
-                </View>
-                <View style={styles.metaRow}>
-                  <UIText className="text-body-md text-white/80 mr-4">{year}</UIText>
-                  <UIText className="text-body-md text-white/80 mr-4">{runtime}</UIText>
-                  {title.vote_average && (
-                    <View style={styles.ratingBadge}>
-                      <Star style={{ width: 16, height: 16, color: '#E8A33D', marginRight: 4 } as any} />
-                      <UIText className="text-body-md font-semibold text-white">{title.vote_average.toFixed(1)}</UIText>
-                    </View>
-                  )}
-                </View>
-                {genres && (
-                  <UIText className="text-body-sm text-white/70 mt-2" numberOfLines={2}>
-                    {genres}
-                  </UIText>
-                )}
-              </View>
-            </View>
-          </View>
-        </View>
+    <View className="flex-1 bg-bg">
+      <ScrollView contentContainerClassName="pb-28" showsVerticalScrollIndicator={false}>
+        <Hero
+          name={name}
+          isMovie={isMovie}
+          backdrop={title.backdrop_path ? tmdb.getBackdropUrl(title.backdrop_path, 'w1280') : null}
+          poster={title.poster_path ? tmdb.getImageUrl(title.poster_path, 'w342') : null}
+          year={(title.release_date || title.first_air_date || '').slice(0, 4) || null}
+          minutes={isMovie ? movieDetails.data?.runtime ?? null : title.episode_run_time?.[0] ?? null}
+          vote={title.vote_average}
+          genres={((Array.isArray(title.genres) ? title.genres : details?.genres ?? []) as { id: number; name: string }[])
+            .map((g) => GENRE_MAP[g.id] || g.name)
+            .join(' · ')}
+          onBack={() => router.back()}
+        />
 
-        <View style={styles.content}>
-          <View style={styles.section}>
-            <UIText className="text-body-md text-fg mb-3 line-clamp-4">
-              {title.overview || tmdbDetails?.overview || 'Sem descrição disponível.'}
-            </UIText>
+        <View className="gap-6 px-4 pt-5">
+          <Text className="text-body-md text-fg-muted" numberOfLines={5}>
+            {title.overview || details?.overview || 'Sem sinopse.'}
+          </Text>
+
+          <View className="flex-row gap-2">
+            <Button
+              className="flex-1"
+              variant={userTitle ? 'secondary' : 'primary'}
+              onPress={() => (user ? setStatusOpen(true) : ready())}
+              icon={<StatusIcon status={userTitle?.status as Status | undefined} />}
+            >
+              {userTitle ? STATUS[userTitle.status as Status].label : 'Minha lista'}
+            </Button>
+            <Button variant="outline" onPress={() => ready() && setReviewOpen(true)}>Review</Button>
+            <Button variant="outline" onPress={() => ready() && setTheoryOpen(true)}>Teoria</Button>
           </View>
 
-          <View style={styles.section}>
-            <View style={styles.actionRow}>
-              <TouchableOpacity
-                onPress={() => setShowAddToList(true)}
-                style={[styles.actionBtn, userTitle && styles.actionBtnActive]}
-                activeOpacity={0.8}
-              >
-                <UIText className="text-body-sm font-medium text-white">
-                  {userTitle ? (STATUS_LABELS[userTitle.status] || 'Na lista') : '+ Minha Lista'}
-                </UIText>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setShowReviewModal(true)}
-                style={styles.actionBtnOutline}
-                activeOpacity={0.8}
-              >
-                <Plus style={{ width: 16, height: 16, color: '#373F51', marginRight: 4 } as any} />
-                <UIText className="text-body-sm font-medium">Review</UIText>
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => setShowTheoryModal(true)}
-                style={styles.actionBtnOutline}
-                activeOpacity={0.8}
-              >
-                <Plus style={{ width: 16, height: 16, color: '#373F51', marginRight: 4 } as any} />
-                <UIText className="text-body-sm font-medium">Teoria</UIText>
-              </TouchableOpacity>
-            </View>
-          </View>
+          {!isMovie && seasons.length > 0 && totalEpisodes ? (
+            <ProgressCard
+              progress={progress}
+              total={totalEpisodes}
+              seasons={seasons}
+              userId={user?.id ?? null}
+              titleId={dbId}
+              ready={ready}
+            />
+          ) : null}
 
-          {tmdbDetails?.credits?.cast && (
-            <View style={styles.section}>
-              <View style={styles.sectionHeader}>
-                <UIText className="text-heading-sm font-bold text-fg">Elenco Principal</UIText>
-              </View>
-              <FlatList
-                data={tmdbDetails.credits.cast.slice(0, 10)}
-                keyExtractor={item => item.id.toString()}
-                renderItem={({ item }) => (
-                  <TouchableOpacity style={styles.castItem} activeOpacity={0.7}>
-                    {item.profile_path ? (
-                      <Image
-                        source={{ uri: tmdb.getProfileUrl(item.profile_path, 'w185')! }}
-                        style={styles.castAvatar}
-                        resizeMode="cover"
-                      />
-                    ) : (
-                      <View style={[styles.castAvatar, styles.castAvatarPlaceholder]}>
-                        <UIText className="text-body-sm font-bold text-fg-muted">{item.name.charAt(0)}</UIText>
-                      </View>
-                    )}
-                    <UIText className="text-body-xs text-fg text-center mt-1" numberOfLines={1}>{item.name}</UIText>
-                    <UIText className="text-body-xs text-fg-muted text-center" numberOfLines={1}>{item.character}</UIText>
-                  </TouchableOpacity>
-                )}
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.castContent}
-              />
-            </View>
-          )}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
+            <Segmented value={tab} onChange={setTab} options={tabs} className="min-w-full" accessibilityLabel="Seções do título" />
+          </ScrollView>
 
-          <View style={styles.section}>
-            <View style={styles.tabBar}>
-              {[
-                { key: 'details', label: 'Detalhes', count: null },
-                { key: 'reviews', label: 'Reviews', count: reviews?.length },
-                { key: 'theories', label: 'Teorias', count: theories?.length },
-                ...(!isMovie ? [{ key: 'seasons', label: 'Temporadas', count: title.number_of_seasons }] : []),
-              ].map(tab => (
-                <TouchableOpacity
-                  key={tab.key}
-                  onPress={() => setActiveTab(tab.key as any)}
-                  style={[styles.tabBtn, activeTab === tab.key && styles.tabBtnActive]}
-                >
-                  <UIText className={cn('text-body-sm font-medium', activeTab === tab.key ? 'text-accent-text' : 'text-fg')}>
-                    {tab.label}
-                  </UIText>
-                  {tab.count !== null && tab.count !== undefined && (
-                    <Badge variant="secondary" className="ml-1 text-xs">
-                      {tab.count}
-                    </Badge>
-                  )}
-                </TouchableOpacity>
+          {tab === 'episodes' && (
+            <View className="gap-3">
+              {seasons.map((s) => (
+                <SeasonRow
+                  key={s.season_number}
+                  season={s}
+                  tvId={tmdbId}
+                  progress={progress}
+                  userId={user?.id ?? null}
+                  titleId={dbId}
+                  totalEpisodes={totalEpisodes}
+                  ready={ready}
+                />
               ))}
             </View>
-
-            {activeTab === 'details' && <DetailsTab title={title} tmdbDetails={tmdbDetails} />}
-            {activeTab === 'reviews' && <ReviewsTab reviews={reviews} loading={reviewsLoading} />}
-            {activeTab === 'theories' && <TheoriesTab theories={theories} loading={theoriesLoading} />}
-            {activeTab === 'seasons' && !isMovie && <SeasonsTab titleId={titleId} title={title} />}
-          </View>
+          )}
+          {tab === 'reviews' && (
+            <ReviewsList reviews={reviews} loading={reviewsLoading} userId={user?.id ?? null} onWrite={() => ready() && setReviewOpen(true)} />
+          )}
+          {tab === 'theories' && <TheoriesList theories={theories} loading={theoriesLoading} onWrite={() => ready() && setTheoryOpen(true)} />}
+          {tab === 'details' && <Details title={title} details={details} />}
         </View>
       </ScrollView>
 
-      {showAddToList && (
-        <Modal visible={showAddToList} onClose={() => setShowAddToList(false)}>
-          <View style={styles.modalContent}>
-            <UIText className="text-heading-sm font-bold text-fg mb-4">Adicionar à lista</UIText>
-            {[
-              { key: 'watched', label: 'Assistido', icon: Check, color: '#2F7A52' },
-              { key: 'watching', label: 'Assistindo', icon: Clock, color: '#CA460B' },
-              { key: 'interested', label: 'Quero Assistir', icon: Heart, color: '#E8A33D' },
-            ].map(opt => (
-              <TouchableOpacity
-                key={opt.key}
-                onPress={() => setSelectedStatus(opt.key as any)}
-                style={[styles.statusOption, selectedStatus === opt.key && styles.statusOptionSelected]}
+      <Modal visible={statusOpen} onClose={() => setStatusOpen(false)} title="Na sua lista" description={name}>
+        <View className="gap-2">
+          {(Object.keys(STATUS) as Status[]).map((s) => {
+            const active = userTitle?.status === s;
+            return (
+              <Pressable
+                key={s}
+                onPress={() => setStatus(s)}
+                className={cn('flex-row items-center gap-3 rounded-xl border px-4 py-3.5 active:opacity-70', active ? 'border-accent bg-accent-light' : 'border-border bg-bg-elevated')}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
               >
-                <opt.icon style={{ width: 20, height: 20, marginRight: 12, color: opt.color } as any} />
-                <UIText className="text-body-md text-fg">{opt.label}</UIText>
-                {selectedStatus === opt.key && <Check style={{ width: 20, height: 20, color: '#CA460B' } as any} />}
-              </TouchableOpacity>
-            ))}
-            <View style={styles.modalActions}>
-              <Button variant="secondary" onPress={() => setShowAddToList(false)} style={{ flex: 1 }}>Cancelar</Button>
-              <Button variant="primary" onPress={handleAddToList} style={{ flex: 1 }}>Adicionar</Button>
-            </View>
-          </View>
-        </Modal>
-      )}
+                <StatusIcon status={s} />
+                <Text className={cn('flex-1 text-body-md', active && 'font-semibold')}>{STATUS[s].label}</Text>
+                {active && <Ionicons name="checkmark" size={20} color={colors['accent-text']} />}
+              </Pressable>
+            );
+          })}
+        </View>
+      </Modal>
 
-      {showReviewModal && (
-        <ReviewModal
-          visible={showReviewModal}
-          onClose={() => setShowReviewModal(false)}
-          onSubmit={handleCreateReview}
-          title={title}
-          userTitle={userTitle}
-          reviewType={reviewType}
-          setReviewType={setReviewType}
-          selectedSeason={selectedSeason}
-          setSelectedSeason={setSelectedSeason}
-          selectedEpisode={selectedEpisode}
-          setSelectedEpisode={setSelectedEpisode}
-          seasons={Array.isArray(title.seasons) ? title.seasons : []}
-        />
+      {reviewOpen && (
+        <ReviewModal visible onClose={() => setReviewOpen(false)} onSubmit={submitReview} titleName={name} seasons={isMovie ? [] : seasons} />
       )}
-
-      {showTheoryModal && (
-        <TheoryModal
-          visible={showTheoryModal}
-          onClose={() => setShowTheoryModal(false)}
-          onSubmit={handleCreateTheory}
-          title={title}
-        />
-      )}
-    </Box>
+      {theoryOpen && <TheoryModal visible onClose={() => setTheoryOpen(false)} onSubmit={submitTheory} titleName={name} />}
+    </View>
   );
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  watched: 'Assistido',
-  watching: 'Assistindo',
-  interested: 'Quero Assistir',
-};
-
-function DetailsTab({ title, tmdbDetails }: any) {
+function StatusIcon({ status }: { status?: Status }) {
+  const colors = useThemeColors();
   return (
-    <View style={styles.tabContent}>
-      <View style={styles.detailGrid}>
-        <DetailRow label="Status" value={title.status} />
-        <DetailRow label="Lançamento" value={title.release_date || title.first_air_date ? formatDate(title.release_date || title.first_air_date!) : '—'} />
-        <DetailRow label="Idioma Original" value={title.original_language?.toUpperCase() || '—'} />
-        <DetailRow label="Orçamento" value={tmdbDetails?.budget ? `$${(tmdbDetails.budget / 1e6).toFixed(1)}M` : '—'} />
-        <DetailRow label="Receita" value={tmdbDetails?.revenue ? `$${(tmdbDetails.revenue / 1e6).toFixed(1)}M` : '—'} />
-        <DetailRow label="Temporadas" value={title.number_of_seasons || '—'} />
-        <DetailRow label="Episódios" value={title.number_of_episodes || '—'} />
-        <DetailRow label="Emissoras" value={tmdbDetails?.networks?.map((n: any) => n.name).join(', ') || '—'} />
-      </View>
-      {tmdbDetails?.production_companies?.length && (
-        <View style={styles.detailSection}>
-          <UIText className="text-body-sm font-semibold text-fg mb-2">Produção</UIText>
-          <FlatList
-            data={tmdbDetails.production_companies}
-            keyExtractor={item => item.id.toString()}
-            renderItem={({ item }) => (
-              <View style={styles.companyItem}>
-                {item.logo_path && (
-                  <Image source={{ uri: `https://image.tmdb.org/t/p/w185${item.logo_path}` }} style={styles.companyLogo} resizeMode="contain" />
-                )}
-                <UIText className="text-body-sm text-fg">{item.name}</UIText>
+    <Ionicons
+      name={status ? STATUS[status].icon : 'add'}
+      size={18}
+      color={status ? colors['secondary-text'] : colors['accent-foreground']}
+    />
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Cabeçalho
+// ---------------------------------------------------------------------------
+
+function Hero(props: {
+  name: string;
+  isMovie: boolean;
+  backdrop: string | null;
+  poster: string | null;
+  year: string | null;
+  minutes: number | null;
+  vote: number | null;
+  genres: string;
+  onBack: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const runtime = props.minutes ? `${Math.floor(props.minutes / 60) ? `${Math.floor(props.minutes / 60)}h ` : ''}${props.minutes % 60}min` : null;
+  return (
+    <View className="h-[340px] justify-end bg-[#373F51]">
+      {props.backdrop && <Image source={{ uri: props.backdrop }} className="absolute inset-0" resizeMode="cover" accessibilityIgnoresInvertColors />}
+      {/* Véu Carbon: garante contraste do texto claro sobre qualquer imagem */}
+      <View className="absolute inset-0 bg-[#1B1B1E]/60" />
+      <Pressable
+        onPress={props.onBack}
+        hitSlop={8}
+        className="absolute left-4 h-10 w-10 items-center justify-center rounded-full bg-[#1B1B1E]/50 active:opacity-70"
+        style={{ top: insets.top + 8 }}
+        accessibilityRole="button"
+        accessibilityLabel="Voltar"
+      >
+        <Ionicons name="chevron-back" size={24} color="#F9FBF2" />
+      </Pressable>
+      <View className="flex-row items-end gap-4 px-4 pb-5">
+        {props.poster && (
+          <Image source={{ uri: props.poster }} className="h-[150px] w-[100px] rounded-xl border border-white/20" accessibilityIgnoresInvertColors />
+        )}
+        <View className="flex-1 gap-1.5">
+          <View className="self-start rounded-md bg-[#F4743B] px-2 py-0.5">
+            <Text className="text-caption font-semibold text-[#1B1B1E]">{props.isMovie ? 'Filme' : 'Série'}</Text>
+          </View>
+          <Text className="text-display-sm text-[#F9FBF2]" numberOfLines={3}>
+            {props.name}
+          </Text>
+          <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
+            {props.year && <Text className="text-body-sm text-[#F9FBF2]/80">{props.year}</Text>}
+            {runtime && <Text className="text-body-sm text-[#F9FBF2]/80">{runtime}</Text>}
+            {props.vote ? (
+              <View className="flex-row items-center gap-1">
+                <Ionicons name="star" size={14} color="#E8A33D" />
+                <Text className="text-body-sm font-semibold text-[#F9FBF2]">{props.vote.toFixed(1)}</Text>
               </View>
-            )}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.companyContent}
-          />
+            ) : null}
+          </View>
+          {props.genres ? (
+            <Text className="text-caption text-[#F9FBF2]/70" numberOfLines={1}>
+              {props.genres}
+            </Text>
+          ) : null}
         </View>
-      )}
+      </View>
     </View>
   );
 }
 
-function DetailRow({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.detailItem}>
-      <UIText className="text-body-sm text-fg-muted">{label}</UIText>
-      <UIText className="text-body-sm font-medium text-fg">{value}</UIText>
-    </View>
-  );
+// ---------------------------------------------------------------------------
+// Progresso de episódios
+// ---------------------------------------------------------------------------
+
+interface ProgressDeps {
+  userId: string | null;
+  titleId: number | null;
+  ready: () => boolean;
 }
 
-function ReviewsTab({ reviews, loading }: any) {
-  if (loading) return <ReviewsSkeleton />;
-  if (!reviews?.length) {
-    return (
-      <Box className="py-12 items-center">
-        <Heart style={{ width: 48, height: 48, color: '#8A90A0', opacity: 0.5 } as any} />
-        <UIText className="text-body-md text-fg-muted text-center">Nenhuma review ainda</UIText>
-        <UIText className="text-body-sm text-fg-muted text-center mt-1">Seja o primeiro a avaliar!</UIText>
-      </Box>
+function useToggleEpisodes({ userId, titleId, ready }: ProgressDeps, totalEpisodes: number | null) {
+  const mutation = useSetEpisodesWatched();
+  const { toast } = useToast();
+  return (season: number, episodes: number[], watched: boolean) => {
+    if (!ready()) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    mutation.mutate(
+      { userId: userId!, titleId: titleId!, season, episodes, watched, totalEpisodes },
+      { onError: (e) => toast({ type: 'error', title: 'Não deu para salvar o progresso', description: e.message }) }
     );
-  }
-  return (
-    <FlatList
-      data={reviews}
-      keyExtractor={item => item.id}
-      renderItem={({ item }) => <ReviewCard review={item} />}
-      ItemSeparatorComponent={() => <View style={styles.separator} />}
-      contentContainerStyle={styles.tabContent}
-    />
-  );
+  };
 }
 
-function ReviewCard({ review }: any) {
-  const user = review.user;
+function ProgressCard({ progress, total, seasons, ...deps }: { progress: WatchProgress; total: number; seasons: Season[] } & ProgressDeps) {
+  const colors = useThemeColors();
+  const toggle = useToggleEpisodes(deps, total);
+  const watched = Math.min(countWatched(progress), total);
+  const pct = Math.round((watched / total) * 100);
+  const next = nextEpisode(progress, seasons);
+  const done = watched >= total;
   return (
-    <Card className="p-4">
-      <View style={styles.reviewHeader}>
-        <TouchableOpacity activeOpacity={0.7}>
-          <Avatar source={user?.avatar_url ? { uri: user.avatar_url } : undefined} fallback={user?.display_name?.charAt(0) || user?.username?.charAt(0) || 'U'} size="sm" />
-        </TouchableOpacity>
-        <View style={{ flex: 1, marginLeft: 8 }}>
-          <UIText className="text-body-sm font-semibold text-fg">{user?.display_name || user?.username}</UIText>
-          <UIText className="text-body-xs text-fg-muted">{formatRelativeTime(review.created_at)}</UIText>
-        </View>
-        <View style={styles.reviewRating}>
-          {[...Array(10)].map((_, i) => (
-            <UIText key={i} className={cn('text-body-sm', i < Math.round(review.rating_overall) ? 'text-warning' : 'text-fg-subtle')}>★</UIText>
-          ))}
-          <UIText className="text-body-sm font-medium text-fg ml-2">{review.rating_overall.toFixed(1)}</UIText>
-        </View>
+    <Card className="gap-3">
+      <View className="flex-row items-baseline justify-between">
+        <Text className="text-heading-sm">Seu progresso</Text>
+        <Text className="text-body-sm text-fg-muted">
+          {watched} de {total} episódios
+        </Text>
       </View>
-      {review.spoilers && <Badge variant="outline" className="mt-2 mb-2 text-xs">⚠️ Spoilers</Badge>}
-      <UIText className="text-body-md text-fg mb-2" numberOfLines={4}>{review.content}</UIText>
-      {review.rating_criteria?.length && (
-        <View style={styles.criteriaRow}>
-          {review.rating_criteria.map((c: any, i: number) => (
-            <Badge key={i} variant="outline" className="text-xs">{c.name}: {c.value}</Badge>
-          ))}
-        </View>
-      )}
-      <View style={styles.reviewActions}>
-        <TouchableOpacity style={styles.reviewActionBtn} activeOpacity={0.7}>
-          <Heart style={{ width: 20, height: 20, color: review.user_like ? '#F4743B' : '#8A90A0', fill: review.user_like ? '#F4743B' : undefined } as any} />
-          <UIText className={cn('text-body-sm ml-1', review.user_like ? 'text-error' : 'text-fg-muted')}>{review.likes_count || 0}</UIText>
-        </TouchableOpacity>
-        <TouchableOpacity style={styles.reviewActionBtn} activeOpacity={0.7}>
-          <MessageSquare style={{ width: 20, height: 20, color: '#8A90A0' } as any} />
-          <UIText className="text-body-sm text-fg-muted ml-1">{review.comments_count || 0}</UIText>
-        </TouchableOpacity>
+      <View
+        className="h-2 overflow-hidden rounded-full bg-bg-subtle"
+        accessibilityRole="progressbar"
+        accessibilityValue={{ min: 0, max: total, now: watched, text: `${pct}%` }}
+      >
+        <View className="h-full rounded-full bg-accent" style={{ width: `${pct}%` }} />
       </View>
+      {done ? (
+        <Text className="text-body-sm font-medium text-success">Série concluída. Que tal escrever uma review?</Text>
+      ) : next ? (
+        <Button variant="secondary" size="sm" onPress={() => toggle(next.season, [next.episode], true)} icon={<Ionicons name="checkmark" size={16} color={colors['secondary-text']} />}>
+          {`Marcar T${next.season}E${next.episode} como visto`}
+        </Button>
+      ) : null}
     </Card>
   );
 }
 
-function TheoriesTab({ theories, loading }: any) {
-  if (loading) return <TheoriesSkeleton />;
-  if (!theories?.length) {
-    return (
-      <Box className="py-12 items-center">
-        <Lightbulb style={{ width: 48, height: 48, color: '#8A90A0', opacity: 0.5 } as any} />
-        <UIText className="text-body-md text-fg-muted text-center">Nenhuma teoria ainda</UIText>
-      </Box>
-    );
-  }
-  return (
-    <FlatList
-      data={theories}
-      keyExtractor={item => item.id}
-      renderItem={({ item }) => <TheoryCard theory={item} />}
-      ItemSeparatorComponent={() => <View style={styles.separator} />}
-      contentContainerStyle={styles.tabContent}
-    />
-  );
-}
+function SeasonRow({
+  season,
+  tvId,
+  progress,
+  totalEpisodes,
+  ...deps
+}: { season: Season; tvId: number; progress: WatchProgress; totalEpisodes: number | null } & ProgressDeps) {
+  const colors = useThemeColors();
+  const [open, setOpen] = useState(false);
+  const toggle = useToggleEpisodes(deps, totalEpisodes);
+  const { data, isLoading } = useTMDBSeasonDetails(open ? tvId : null, open ? season.season_number : null);
+  const seen = watchedInSeason(progress, season.season_number);
+  const complete = seen >= season.episode_count;
+  const today = new Date().toISOString().slice(0, 10);
+  const aired = (data?.episodes ?? []).filter((e) => !e.air_date || e.air_date <= today).map((e) => e.episode_number);
 
-function TheoryCard({ theory }: any) {
   return (
-    <Card className="p-4">
-      <View style={styles.theoryCard}>
-        <View style={styles.theoryIcon}>
-          {theory.type === 'canvas' ? (
-            <UIText className="text-xl">🎨</UIText>
+    <View className="overflow-hidden rounded-2xl border border-border bg-bg-elevated">
+      <Pressable
+        onPress={() => setOpen((o) => !o)}
+        className="flex-row items-center gap-3 p-4 active:opacity-70"
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`Temporada ${season.season_number}, ${seen} de ${season.episode_count} vistos`}
+      >
+        <View className={cn('h-10 w-10 items-center justify-center rounded-full', complete ? 'bg-success-light' : 'bg-bg-subtle')}>
+          {complete ? <Ionicons name="checkmark" size={20} color={colors.success} /> : <Text className="text-body-sm font-semibold">{season.season_number}</Text>}
+        </View>
+        <View className="flex-1">
+          <Text className="text-body-md font-semibold">Temporada {season.season_number}</Text>
+          <Text className="text-caption text-fg-muted">
+            {seen} de {season.episode_count} vistos{season.air_date ? ` · ${season.air_date.slice(0, 4)}` : ''}
+          </Text>
+        </View>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors['fg-muted']} />
+      </Pressable>
+
+      {open && (
+        <Animated.View entering={FadeIn.duration(180)} className="border-t border-border">
+          {isLoading ? (
+            <View className="gap-3 p-4">
+              <Skeleton height={44} />
+              <Skeleton height={44} />
+              <Skeleton height={44} />
+            </View>
           ) : (
-            <UIText className="text-xl">📝</UIText>
+            <>
+              {aired.length > 0 && (
+                <Pressable
+                  onPress={() => toggle(season.season_number, aired, !complete)}
+                  className="flex-row items-center justify-end px-4 pt-3 active:opacity-60"
+                  accessibilityRole="button"
+                >
+                  <Text className="text-body-sm font-semibold text-accent-text">{complete ? 'Desmarcar temporada' : 'Marcar temporada inteira'}</Text>
+                </Pressable>
+              )}
+              {(data?.episodes ?? []).map((ep) => {
+                const watched = isEpisodeWatched(progress, season.season_number, ep.episode_number);
+                const future = !!ep.air_date && ep.air_date > today;
+                return (
+                  <Pressable
+                    key={ep.id}
+                    disabled={future}
+                    onPress={() => toggle(season.season_number, [ep.episode_number], !watched)}
+                    className={cn('flex-row items-center gap-3 px-4 py-3 active:bg-bg-subtle', future && 'opacity-50')}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: watched, disabled: future }}
+                    accessibilityLabel={`Episódio ${ep.episode_number}, ${ep.name}`}
+                  >
+                    <Text className="w-7 text-body-sm text-fg-subtle">{ep.episode_number}</Text>
+                    <View className="flex-1">
+                      <Text className={cn('text-body-sm', watched ? 'text-fg-muted' : 'font-medium')} numberOfLines={1}>
+                        {ep.name}
+                      </Text>
+                      <Text className="text-caption text-fg-subtle">
+                        {future ? `Estreia ${formatDate(ep.air_date!)}` : [ep.air_date && formatDate(ep.air_date), ep.runtime && `${ep.runtime}min`].filter(Boolean).join(' · ')}
+                      </Text>
+                    </View>
+                    <Ionicons
+                      name={watched ? 'checkmark-circle' : 'ellipse-outline'}
+                      size={26}
+                      color={watched ? colors.success : colors['border-strong']}
+                    />
+                  </Pressable>
+                );
+              })}
+            </>
           )}
+        </Animated.View>
+      )}
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Reviews e teorias
+// ---------------------------------------------------------------------------
+
+function EmptyState({ icon, title, action }: { icon: keyof typeof Ionicons.glyphMap; title: string; action?: ReactNode }) {
+  const colors = useThemeColors();
+  return (
+    <View className="items-center gap-3 py-10">
+      <Ionicons name={icon} size={40} color={colors['fg-subtle']} />
+      <Text className="text-center text-body-md text-fg-muted">{title}</Text>
+      {action}
+    </View>
+  );
+}
+
+function ReviewsList({ reviews, loading, userId, onWrite }: { reviews?: ReviewWithUser[]; loading: boolean; userId: string | null; onWrite: () => void }) {
+  if (loading) {
+    return (
+      <View className="gap-3">
+        <Skeleton height={120} />
+        <Skeleton height={120} />
+      </View>
+    );
+  }
+  if (!reviews?.length) {
+    return <EmptyState icon="chatbubble-ellipses-outline" title="Ninguém escreveu sobre este título ainda." action={<Button size="sm" onPress={onWrite}>Escrever a primeira</Button>} />;
+  }
+  return (
+    <View className="gap-3">
+      {reviews.map((r) => (
+        <ReviewCard key={r.id} review={r} userId={userId} />
+      ))}
+    </View>
+  );
+}
+
+function ReviewCard({ review, userId }: { review: ReviewWithUser; userId: string | null }) {
+  const colors = useThemeColors();
+  const { toast } = useToast();
+  const like = useLikeReview();
+  const remove = useDeleteReview();
+  const [revealed, setRevealed] = useState(false);
+  const mine = !!userId && review.user_id === userId;
+  const author = review.user?.display_name || review.user?.username || 'Alguém';
+  const hidden = !!review.spoilers && !revealed && !mine;
+
+  const confirmDelete = () =>
+    Alert.alert('Excluir review?', 'Ela some do título e do feed. Não dá para desfazer.', [
+      { text: 'Cancelar', style: 'cancel' },
+      {
+        text: 'Excluir',
+        style: 'destructive',
+        onPress: () =>
+          remove.mutate(review.id, {
+            onSuccess: () => toast({ type: 'success', title: 'Review excluída' }),
+            onError: (e) => toast({ type: 'error', title: 'Não deu para excluir', description: e.message }),
+          }),
+      },
+    ]);
+
+  return (
+    <Card className="gap-3">
+      <View className="flex-row items-center gap-3">
+        <Avatar source={review.user?.avatar_url ? { uri: review.user.avatar_url } : undefined} fallback={author} size="sm" />
+        <View className="flex-1">
+          <Text className="text-body-sm font-semibold">{mine ? 'Você' : author}</Text>
+          <Text className="text-caption text-fg-muted">
+            {review.created_at ? formatRelativeTime(review.created_at) : ''}
+            {review.season_number && review.episode_number ? ` · T${review.season_number}E${review.episode_number}` : ''}
+          </Text>
         </View>
-        <View style={{ flex: 1, marginLeft: 12 }}>
-          <View style={styles.theoryHeader}>
-            <UIText className="text-body-md font-semibold text-fg">{theory.name}</UIText>
-            <Badge variant={theory.is_private ? 'outline' : 'secondary'} className="text-xs">
-              {theory.is_private ? 'Privada' : 'Pública'}
-            </Badge>
-          </View>
-          {theory.markdown_content && (
-            <UIText className="text-body-sm text-fg-muted mt-1 line-clamp-2">{theory.markdown_content}</UIText>
-          )}
-          {theory.canvas_json && (
-            <UIText className="text-body-sm text-fg-muted mt-1">Canvas com {JSON.stringify(theory.canvas_json).length} chars</UIText>
-          )}
-          <UIText className="text-body-xs text-fg-muted mt-2">{formatRelativeTime(theory.created_at)}</UIText>
+        <RatingStars rating={review.rating_overall} size={14} showValue />
+      </View>
+
+      {hidden ? (
+        <Pressable onPress={() => setRevealed(true)} className="rounded-xl bg-bg-subtle px-4 py-3 active:opacity-70" accessibilityRole="button">
+          <Text className="text-body-sm font-medium">Tem spoiler. Toque para ler.</Text>
+        </Pressable>
+      ) : (
+        <>
+          {review.spoilers && <Badge variant="warning">Spoiler</Badge>}
+          <Text className="text-body-md">{review.content}</Text>
+        </>
+      )}
+
+      <View className="flex-row items-center gap-5 border-t border-border pt-3">
+        <Pressable
+          onPress={() => (userId ? like.mutate({ reviewId: review.id, userId }) : null)}
+          disabled={!userId}
+          hitSlop={8}
+          className="flex-row items-center gap-1.5 active:opacity-60"
+          accessibilityRole="button"
+          accessibilityState={{ selected: review.user_like }}
+          accessibilityLabel={review.user_like ? 'Descurtir' : 'Curtir'}
+        >
+          <Ionicons name={review.user_like ? 'heart' : 'heart-outline'} size={20} color={review.user_like ? colors.accent : colors['fg-muted']} />
+          <Text className="text-body-sm text-fg-muted">{review.likes_count ?? 0}</Text>
+        </Pressable>
+        <View className="flex-row items-center gap-1.5">
+          <Ionicons name="chatbubble-outline" size={18} color={colors['fg-muted']} />
+          <Text className="text-body-sm text-fg-muted">{review.comments_count ?? 0}</Text>
         </View>
+        {review.visibility && review.visibility !== 'public' && (
+          <Text className="text-caption text-fg-subtle">{review.visibility === 'private' ? 'Só você vê' : 'Seguidores'}</Text>
+        )}
+        {mine && (
+          <Pressable onPress={confirmDelete} hitSlop={8} className="ml-auto active:opacity-60" accessibilityRole="button" accessibilityLabel="Excluir review">
+            <Ionicons name="trash-outline" size={19} color={colors['fg-muted']} />
+          </Pressable>
+        )}
       </View>
     </Card>
   );
 }
 
-function SeasonsTab({ titleId, title }: any) {
+function TheoriesList({ theories, loading, onWrite }: { theories?: TheoryWithUser[]; loading: boolean; onWrite: () => void }) {
+  if (loading) return <Skeleton height={96} />;
+  if (!theories?.length) {
+    return <EmptyState icon="bulb-outline" title="Nenhuma teoria por aqui. Viu alguma pista?" action={<Button size="sm" onPress={onWrite}>Escrever teoria</Button>} />;
+  }
   return (
-    <View style={styles.tabContent}>
-      {title.seasons?.map((season: any) => (
-        <TouchableOpacity key={season.season_number} style={styles.seasonCard} activeOpacity={0.7}>
-          {season.poster_path && (
-            <Image source={{ uri: tmdb.getImageUrl(season.poster_path, 'w185')! }} style={styles.seasonPoster} resizeMode="cover" />
-          )}
-          <View style={{ flex: 1, marginLeft: 12 }}>
-            <UIText className="text-body-md font-semibold text-fg">Temporada {season.season_number}</UIText>
-            <UIText className="text-body-sm text-fg-muted">{season.episode_count} episódios</UIText>
-            <UIText className="text-body-xs text-fg-muted">{season.air_date ? formatDate(season.air_date) : 'Sem data'}</UIText>
+    <View className="gap-3">
+      {theories.map((t) => (
+        <Card key={t.id} className="gap-2">
+          <View className="flex-row items-start gap-3">
+            <Text className="flex-1 text-body-md font-semibold">{t.name}</Text>
+            {t.is_private && <Badge variant="outline">Privada</Badge>}
           </View>
-          <ChevronRight style={{ width: 20, height: 20, color: '#8A90A0' } as any} />
-        </TouchableOpacity>
-      ))}
-    </View>
-  );
-}
-
-function TitleDetailSkeleton() {
-  return (
-    <Box className="flex-1 bg-bg">
-      <View style={[styles.hero, { height: 300 }]}>
-        <Skeleton style={styles.skeletonBackdrop} />
-      </View>
-      <View style={styles.content}>
-        <View style={styles.section}>
-          <Skeleton style={styles.skeletonTextLong} />
-          <Skeleton style={styles.skeletonTextLong} />
-        </View>
-        <View style={styles.section}>
-          <Skeleton style={styles.skeletonActionBtn} />
-          <Skeleton style={styles.skeletonActionBtn} />
-          <Skeleton style={styles.skeletonActionBtn} />
-        </View>
-      </View>
-    </Box>
-  );
-}
-
-function ReviewsSkeleton() {
-  return (
-    <View style={styles.tabContent}>
-      {[1, 2, 3].map(i => (
-        <Card key={i} className="mb-3 p-4">
-          <Skeleton style={styles.skeletonReviewHeader} />
-          <Skeleton style={styles.skeletonTextLong} />
-          <Skeleton style={styles.skeletonTextShort} />
+          {t.markdown_content ? (
+            <Text className="text-body-sm text-fg-muted" numberOfLines={4}>
+              {t.markdown_content}
+            </Text>
+          ) : t.type === 'canvas' ? (
+            <Text className="text-body-sm text-fg-muted">Teoria em canvas (abre no desktop)</Text>
+          ) : null}
+          <Text className="text-caption text-fg-subtle">
+            {(t.user?.display_name || t.user?.username || 'Alguém') + (t.created_at ? ` · ${formatRelativeTime(t.created_at)}` : '')}
+          </Text>
         </Card>
       ))}
     </View>
   );
 }
 
-function TheoriesSkeleton() {
+// ---------------------------------------------------------------------------
+// Detalhes
+// ---------------------------------------------------------------------------
+
+function Details({ title, details }: { title: any; details: any }) {
+  const release = title.release_date || title.first_air_date;
+  const rows: [string, string | number | null | undefined][] = [
+    ['Lançamento', release ? formatDate(release) : null],
+    ['Idioma original', title.original_language?.toUpperCase()],
+    ['Temporadas', title.number_of_seasons],
+    ['Episódios', title.number_of_episodes],
+    ['Emissoras', details?.networks?.map((n: any) => n.name).join(', ')],
+    ['Orçamento', details?.budget ? `US$ ${(details.budget / 1e6).toFixed(0)} mi` : null],
+    ['Bilheteria', details?.revenue ? `US$ ${(details.revenue / 1e6).toFixed(0)} mi` : null],
+  ];
+  const cast: any[] = details?.credits?.cast?.slice(0, 12) ?? [];
   return (
-    <View style={styles.tabContent}>
-      {[1, 2].map(i => (
-        <Card key={i} className="mb-3 p-4">
-          <Skeleton style={styles.skeletonTheoryCard} />
-        </Card>
-      ))}
+    <View className="gap-6">
+      <View className="flex-row flex-wrap gap-y-4">
+        {rows
+          .filter(([, v]) => v !== null && v !== undefined && v !== '')
+          .map(([label, value]) => (
+            <View key={label} className="w-1/2 pr-3">
+              <Text className="text-caption text-fg-muted">{label}</Text>
+              <Text className="text-body-sm font-medium">{String(value)}</Text>
+            </View>
+          ))}
+      </View>
+      {cast.length > 0 && (
+        <View className="gap-3">
+          <Text className="text-heading-sm">Elenco</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-3">
+            {cast.map((c) => (
+              <View key={c.id} className="w-20 items-center gap-1">
+                <Avatar source={c.profile_path ? { uri: tmdb.getProfileUrl(c.profile_path, 'w185')! } : undefined} fallback={c.name} size="xl" />
+                <Text className="text-center text-caption font-medium" numberOfLines={2}>
+                  {c.name}
+                </Text>
+                <Text className="text-center text-caption text-fg-subtle" numberOfLines={1}>
+                  {c.character}
+                </Text>
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+      )}
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  scrollContent: { paddingBottom: 100 },
-  hero: { position: 'relative', height: 320 },
-  backdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  heroGradient: {
-    position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-    backgroundColor: 'rgba(28, 26, 24, 0.6)',
-  },
-  heroContent: { position: 'absolute', bottom: 20, left: 16, right: 16, flexDirection: 'row', gap: 16 },
-  backBtn: { position: 'absolute', top: 60, left: 16, zIndex: 10, backgroundColor: 'rgba(28, 26, 24, 0.5)', padding: 8, borderRadius: 8 },
-  poster: { width: 120, height: 180, borderRadius: 12, borderWidth: 2, borderColor: 'rgba(255,255,255,0.2)' },
-  titleInfo: { flex: 1, justifyContent: 'flex-end', paddingBottom: 8 },
-  titleHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 8 },
-  typeBadge: { flexShrink: 0 },
-  metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
-  ratingBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(28, 26, 24, 0.5)', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 20 },
-  content: { paddingHorizontal: 16, paddingTop: 16 },
-  section: { marginBottom: 24 },
-  sectionHeader: { marginBottom: 12 },
-  actionRow: { flexDirection: 'row', gap: 8 },
-  actionBtn: { flex: 1, backgroundColor: '#F4743B', paddingVertical: 12, borderRadius: 10, alignItems: 'center' },
-  actionBtnActive: { backgroundColor: '#2F7A52' },
-  actionBtnOutline: { flex: 1, borderWidth: 1, borderColor: '#E3E6DA', backgroundColor: '#F9FBF2', paddingVertical: 12, borderRadius: 10, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 6 },
-  tabBar: { flexDirection: 'row', gap: 8, marginBottom: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#E3E6DA', paddingBottom: 8 },
-  tabBtn: { paddingVertical: 8, paddingHorizontal: 12 },
-  tabBtnActive: { borderBottomWidth: 2, borderBottomColor: '#F4743B' },
-  tabContent: { paddingBottom: 24 },
-  detailGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
-  detailItem: { width: '48%', minWidth: 140 },
-  detailSection: { marginTop: 16 },
-  companyContent: { gap: 12, paddingHorizontal: 16 },
-  companyItem: { alignItems: 'center', width: 100 },
-  companyLogo: { width: 60, height: 60, marginBottom: 4, borderRadius: 8 },
-  castContent: { gap: 12, paddingHorizontal: 16 },
-  castItem: { width: 80, alignItems: 'center' },
-  castAvatar: { width: 80, height: 80, borderRadius: 40 },
-  castAvatarPlaceholder: { backgroundColor: '#EFF1E6', justifyContent: 'center', alignItems: 'center' },
-  seasonCard: { flexDirection: 'row', gap: 12, padding: 12, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: '#E3E6DA' },
-  seasonPoster: { width: 80, height: 45, borderRadius: 6 },
-  modalContent: { padding: 24, gap: 16 },
-  statusOption: { flexDirection: 'row', alignItems: 'center', padding: 16, backgroundColor: '#EFF1E6', borderRadius: 10, justifyContent: 'space-between' },
-  statusOptionSelected: { backgroundColor: '#FDE3D6', borderWidth: 1, borderColor: '#F4743B' },
-  modalActions: { flexDirection: 'row', gap: 12, marginTop: 8 },
-  reviewHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
-  reviewRating: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
-  reviewActions: { flexDirection: 'row', gap: 16, marginTop: 12, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: '#E3E6DA' },
-  reviewActionBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  criteriaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
-  theoryCard: { flexDirection: 'row', gap: 12 },
-  theoryIcon: { width: 40, height: 40, borderRadius: 8, justifyContent: 'center', alignItems: 'center' },
-  theoryHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  separator: { height: 16 },
-  skeletonBackdrop: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  skeletonTextLong: { height: 16, width: '100%', borderRadius: 4, marginBottom: 8 },
-  skeletonTextShort: { height: 16, width: '60%', borderRadius: 4 },
-  skeletonActionBtn: { height: 48, borderRadius: 10, marginRight: 8, flex: 1 },
-  skeletonReviewHeader: { height: 40, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  skeletonTheoryCard: { height: 60, flexDirection: 'row', gap: 12 },
-});
+function TitleSkeleton() {
+  return (
+    <View className="flex-1 bg-bg">
+      <Skeleton height={340} style={{ borderRadius: 0 }} />
+      <View className="gap-3 p-4">
+        <Skeleton height={14} />
+        <Skeleton height={14} />
+        <Skeleton height={14} width="60%" />
+        <Skeleton height={48} style={{ marginTop: 12 }} />
+      </View>
+    </View>
+  );
+}

@@ -3,14 +3,31 @@
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"],
-      "@cinefolify/api/*": ["../../packages/api/src/*"],
-      "@cinefolify/core/*": ["../../packages/core/src/*"],
-      "@cinefolify/ui/*": ["../../packages/ui/src/*"],
-      "@cinefolify/config/*": ["../../packages/config/*"]
+      "@cinefolify/ui": [
+        "../../packages/ui/src/native/index.ts"
+      ],
+      "@/*": [
+        "src/*"
+      ],
+      "@cinefolify/api/*": [
+        "../../packages/api/src/*"
+      ],
+      "@cinefolify/core/*": [
+        "../../packages/core/src/*"
+      ],
+      "@cinefolify/ui/*": [
+        "../../packages/ui/src/*"
+      ],
+      "@cinefolify/config/*": [
+        "../../packages/config/*"
+      ]
     },
     "jsx": "react-jsx",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "moduleResolution": "bundler",
     "resolveJsonModule": true,
     "isolatedModules": true,
@@ -20,6 +37,16 @@
     "allowSyntheticDefaultImports": true,
     "esModuleInterop": true
   },
-  "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"],
-  "exclude": ["node_modules", "dist", "build"]
+  "include": [
+    "**/*.ts",
+    "**/*.tsx",
+    ".expo/types/**/*.ts",
+    "expo-env.d.ts",
+    "nativewind-env.d.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "build"
+  ]
 }

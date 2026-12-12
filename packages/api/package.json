@@ -16,5 +16,11 @@
     "@cinefolify/config": "workspace:*",
     "@types/react": "^18.2.0",
     "typescript": "^5.3.3"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./supabase-client": "./src/supabase-client.ts",
+    "./supabase-provider": "./src/supabase-provider.tsx",
+    "./tmdb-client": "./src/tmdb-client.ts"
   }
 }

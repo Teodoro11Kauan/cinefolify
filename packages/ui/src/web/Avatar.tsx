@@ -5,7 +5,8 @@ import { cn } from '@cinefolify/core/utils';
 import { getInitials } from '@cinefolify/core/utils';
 import { motion } from 'motion/react';
 
-interface AvatarProps extends React.HTMLAttributes<HTMLDivElement> {
+interface AvatarProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'onDrag' | 'onDragStart' | 'onDragEnd' | 'onAnimationStart' | 'onAnimationEnd' | 'onAnimationIteration' | 'style'> {
+  style?: import('motion/react').MotionStyle;
   src?: string | null;
   alt?: string;
   name?: string;
