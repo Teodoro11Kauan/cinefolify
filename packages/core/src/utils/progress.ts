@@ -59,13 +59,29 @@ export function setEpisodes(p: WatchProgress, season: number, episodes: number[]
   return next;
 }
 
-/** Próximo episódio depois do último marcado (só olha a mesma temporada e a seguinte). */
+/** Episódio mais adiantado marcado como visto (maior temporada, maior episódio). */
+export function furthestWatched(p: WatchProgress): { season: number; episode: number } | null {
+  let best: { season: number; episode: number } | null = null;
+  for (const [s, eps] of Object.entries(p.watched)) {
+    const season = Number(s);
+    if (!eps.length || !Number.isFinite(season) || season <= 0) continue;
+    const episode = eps[eps.length - 1]!;
+    if (!best || season > best.season || (season === best.season && episode > best.episode)) best = { season, episode };
+  }
+  return best;
+}
+
+/**
+ * Próximo episódio depois do mais adiantado já visto. Usa os episódios
+ * marcados (e não o último clique), então desmarcar também recalcula.
+ */
 export function nextEpisode(p: WatchProgress, seasons: { season_number: number; episode_count: number }[]) {
   const real = seasons.filter((s) => s.season_number > 0 && s.episode_count > 0).sort((a, b) => a.season_number - b.season_number);
   if (!real.length) return null;
-  if (p.season == null || p.episode == null) return { season: real[0]!.season_number, episode: 1 };
-  const cur = real.find((s) => s.season_number === p.season);
-  if (cur && p.episode < cur.episode_count) return { season: cur.season_number, episode: p.episode + 1 };
-  const after = real.find((s) => s.season_number > p.season!);
+  const last = furthestWatched(p);
+  if (!last) return { season: real[0]!.season_number, episode: 1 };
+  const cur = real.find((s) => s.season_number === last.season);
+  if (cur && last.episode < cur.episode_count) return { season: cur.season_number, episode: last.episode + 1 };
+  const after = real.find((s) => s.season_number > last.season);
   return after ? { season: after.season_number, episode: 1 } : null;
 }
