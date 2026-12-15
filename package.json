@@ -12,7 +12,8 @@
   "scripts": {
     "dev:mobile": "pnpm --filter cinefolify-mobile dev",
     "dev:desktop": "pnpm --filter cinefolify-desktop dev",
-    "dev:web": "pnpm --filter cinefolify-mobile build:web && pnpm --filter cinefolify-desktop dev",
+    "dev:desktop:web": "pnpm --filter cinefolify-desktop web",
+    "dev:web": "pnpm --filter cinefolify-mobile web",
     "build:mobile": "pnpm --filter cinefolify-mobile build:web",
     "build:desktop": "pnpm --filter cinefolify-desktop build",
     "build:all": "pnpm run build:mobile && pnpm run build:desktop",

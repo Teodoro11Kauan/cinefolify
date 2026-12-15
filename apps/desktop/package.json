@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
-    "build:web": "pnpm --filter mobile build:web",
+    "web": "vite",
+    "build:web": "vite build",
     "preview": "tauri dev --no-watch",
     "lint": "eslint . --ext .ts,.tsx --max-warnings 0",
     "typecheck": "tsc --noEmit"
@@ -39,57 +40,5 @@
     "typescript": "^5.3.3",
     "vite": "^5.1.0",
     "@cinefolify/config": "workspace:*"
-  },
-  "tauri": {
-    "bundle": {
-      "active": true,
-      "targets": "all",
-      "identifier": "com.cinefolify.app",
-      "icon": [
-        "icons/icon.png"
-      ]
-    },
-    "windows": [
-      {
-        "title": "Cinefolify",
-        "width": 1280,
-        "height": 800,
-        "minWidth": 800,
-        "minHeight": 600,
-        "center": true,
-        "resizable": true,
-        "fullscreen": false,
-        "decorations": true,
-        "transparent": false
-      }
-    ],
-    "security": {
-      "csp": "default-src 'self' data: https://image.tmdb.org https://mvcqyexydmuhzhwzztvo.supabase.co; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://mvcqyexydmuhzhwzztvo.supabase.co wss://mvcqyexydmuhzhwzztvo.supabase.co https://api.themoviedb.org; img-src 'self' data: https://image.tmdb.org;"
-    },
-    "allowlist": {
-      "all": false,
-      "fs": {
-        "all": false,
-        "readFile": true,
-        "writeFile": true,
-        "readDir": true,
-        "copyFile": true,
-        "createDir": true,
-        "removeFile": true,
-        "removeDir": true,
-        "renameFile": true,
-        "exists": true
-      },
-      "shell": {
-        "all": false,
-        "open": true
-      },
-      "dialog": {
-        "all": true
-      },
-      "notification": {
-        "all": true
-      }
-    }
   }
 }

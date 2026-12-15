@@ -4,8 +4,10 @@
   "productName": "Cinefolify",
   "version": "0.0.1",
   "build": {
-    "beforeDevCommand": "pnpm dev",
-    "beforeBuildCommand": "pnpm build"
+    "beforeDevCommand": "pnpm vite",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm vite build",
+    "frontendDist": "../dist"
   },
   "app": {
     "windows": [
@@ -36,29 +38,5 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ]
-  },
-  "plugins": {
-    "fs": {
-      "all": false,
-      "readFile": true,
-      "writeFile": true,
-      "readDir": true,
-      "copyFile": true,
-      "createDir": true,
-      "removeFile": true,
-      "removeDir": true,
-      "renameFile": true,
-      "exists": true
-    },
-    "shell": {
-      "all": false,
-      "open": true
-    },
-    "dialog": {
-      "all": true
-    },
-    "notification": {
-      "all": true
-    }
   }
 }

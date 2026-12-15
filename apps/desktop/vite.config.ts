@@ -1,8 +1,24 @@
-import { defineConfig } from 'vite';
+import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  // O código compartilhado (packages/api) lê process.env.EXPO_PUBLIC_*, que só
+  // existe no Expo. Aqui as chaves do .env do desktop são entregues com esses nomes.
+  const env = loadEnv(mode, __dirname, '');
+  const pick = (...keys: string[]) => keys.map((k) => env[k]).find(Boolean) ?? '';
+  const shared = {
+    EXPO_PUBLIC_SUPABASE_URL: pick('EXPO_PUBLIC_SUPABASE_URL', 'VITE_SUPABASE_URL', 'SUPABASE_URL'),
+    EXPO_PUBLIC_SUPABASE_ANON_KEY: pick('EXPO_PUBLIC_SUPABASE_ANON_KEY', 'VITE_SUPABASE_ANON_KEY', 'SUPABASE_ANON_KEY'),
+    EXPO_PUBLIC_TMDB_API_KEY: pick('EXPO_PUBLIC_TMDB_API_KEY', 'VITE_TMDB_API_KEY', 'TMDB_API_KEY'),
+    EXPO_PUBLIC_TMDB_IMAGE_BASE_URL: pick('EXPO_PUBLIC_TMDB_IMAGE_BASE_URL', 'VITE_TMDB_IMAGE_BASE_URL', 'TMDB_IMAGE_BASE_URL'),
+  };
+  const define = Object.fromEntries(
+    Object.entries(shared).map(([k, v]) => [`process.env.${k}`, JSON.stringify(v)])
+  );
+
+  return {
+  define,
   plugins: [react()],
   resolve: {
     alias: {
@@ -14,7 +30,8 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: '../dist',
+    // apps/desktop/dist: é o frontendDist do tauri.conf.json
+    outDir: 'dist',
     emptyOutDir: true,
   },
   server: {
@@ -25,4 +42,5 @@ export default defineConfig({
   css: {
     postcss: path.resolve(__dirname, '../../packages/config/postcss.config.js'),
   },
+};
 });

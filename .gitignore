@@ -48,9 +48,10 @@ coverage/
 .eslintcache
 .stylelintcache
 
-# Supabase
+# Supabase (o CLI também cria supabase/supabase/.temp quando roda dentro de supabase/)
 supabase/.temp/
 supabase/.branches/
+**/supabase/.temp/
 
 # Tauri
 apps/desktop/target/
@@ -68,3 +69,8 @@ dist-web/
 
 # pnpm
 pnpm-store/
+# Tauri / Rust
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+# Vite (arquivo temporário quando a config falha ao carregar)
+vite.config.ts.timestamp-*
