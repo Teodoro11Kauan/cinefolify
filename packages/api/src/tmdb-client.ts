@@ -2,8 +2,15 @@ const TMDB_BASE_URL = 'https://api.themoviedb.org/3';
 const TMDB_IMAGE_BASE_URL = 'https://image.tmdb.org/t/p';
 
 const apiKey = process.env.EXPO_PUBLIC_TMDB_API_KEY;
+/**
+ * Opcional: URL da Edge Function `tmdb` (supabase/functions/tmdb). Com ela, a
+ * chave do TMDB fica só no servidor e as respostas ganham cache. Sem ela, o
+ * app chama o TMDB direto com a chave pública (modo de desenvolvimento).
+ */
+const proxyUrl = process.env.EXPO_PUBLIC_TMDB_PROXY_URL;
+const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 
-if (!apiKey) {
+if (!apiKey && !proxyUrl) {
   console.warn('TMDB API Key not configured');
 }
 
@@ -19,15 +26,26 @@ export const tmdbConfig: TMDBConfig = {
   apiKey: apiKey || '',
 };
 
-async function tmdbFetch<T>(endpoint: string, params: Record<string, string> = {}): Promise<T> {
-  const url = new URL(`${TMDB_BASE_URL}${endpoint}`);
-  url.searchParams.set('api_key', apiKey || '');
-  url.searchParams.set('language', 'pt-BR');
-  Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, value));
+/**
+ * Monta a query string sem URL/URLSearchParams: no React Native 0.74
+ * `URLSearchParams.set` lança "not implemented", e todo fetch do TMDB falhava no aparelho.
+ */
+export function buildQuery(params: Record<string, string | number | undefined | null>): string {
+  return Object.entries(params)
+    .filter(([, v]) => v !== undefined && v !== null && v !== '')
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(String(v))}`)
+    .join('&');
+}
 
-  const response = await fetch(url.toString());
+async function tmdbFetch<T>(endpoint: string, params: Record<string, string> = {}): Promise<T> {
+  const query = { language: 'pt-BR', ...params };
+  const response = proxyUrl
+    ? await fetch(`${proxyUrl}?${buildQuery({ path: endpoint, ...query })}`, {
+        headers: anonKey ? { apikey: anonKey, Authorization: `Bearer ${anonKey}` } : undefined,
+      })
+    : await fetch(`${TMDB_BASE_URL}${endpoint}?${buildQuery({ api_key: apiKey || '', ...query })}`);
   if (!response.ok) {
-    const error = await response.json().catch(() => ({})) as { status_message?: string };
+    const error = (await response.json().catch(() => ({}))) as { status_message?: string };
     throw new Error(`TMDB API Error: ${response.status} - ${error.status_message || response.statusText}`);
   }
   return response.json() as Promise<T>;

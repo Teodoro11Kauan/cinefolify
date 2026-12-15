@@ -17,10 +17,32 @@
     "@types/react": "^18.2.0",
     "typescript": "^5.3.3"
   },
+  "peerDependencies": {
+    "@react-native-async-storage/async-storage": ">=1.23.0",
+    "expo-linking": ">=6.3.0",
+    "expo-web-browser": ">=13.0.0",
+    "react-native": ">=0.74.0",
+    "react-native-url-polyfill": ">=2.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@react-native-async-storage/async-storage": { "optional": true },
+    "expo-linking": { "optional": true },
+    "expo-web-browser": { "optional": true },
+    "react-native": { "optional": true },
+    "react-native-url-polyfill": { "optional": true }
+  },
   "exports": {
     ".": "./src/index.ts",
-    "./supabase-client": "./src/supabase-client.ts",
+    "./supabase-client": {
+      "react-native": "./src/supabase-client.native.ts",
+      "default": "./src/supabase-client.ts"
+    },
     "./supabase-provider": "./src/supabase-provider.tsx",
+    "./auth-platform": {
+      "react-native": "./src/auth-platform.native.ts",
+      "default": "./src/auth-platform.ts"
+    },
+    "./auth-url": "./src/auth-url.ts",
     "./tmdb-client": "./src/tmdb-client.ts"
   }
 }
