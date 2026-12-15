@@ -1,411 +1,155 @@
-import { useState, useCallback, useEffect } from 'react';
-import { View, StyleSheet, FlatList, RefreshControl, ActivityIndicator, TouchableOpacity, Image } from 'react-native';
-import { useFocusEffect } from 'expo-router';
-import { useAuth } from '@cinefolify/api/supabase-provider';
-import { useFeed } from '@cinefolify/core/hooks';
-import { Box, Text as UIText, Card, Avatar, Button, Skeleton, Badge } from '@cinefolify/ui';
-import { cn, formatRelativeTime } from '@cinefolify/core/utils';
-import { Heart, MessageSquare, Share2, MoreHorizontal, Bookmark, Flag } from 'lucide-react-native';
+import { useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Image, Pressable, RefreshControl, ScrollView, View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useFeed, useUserTitles, type FeedItem, type FeedScope } from '@cinefolify/core/hooks';
+import { entryProgress, titleRouteId, type ListEntry } from '@cinefolify/core/utils';
+import { Avatar, Button, Segmented, Skeleton, Text } from '@cinefolify/ui';
+import { ContentCard, fromFeed } from '../../src/components/ContentCard';
+import { Poster } from '../../src/components/Poster';
+import { EmptyState, Enter, ProgressBar } from '../../src/components/bits';
+import { useMe } from '../../src/lib/session';
 
-function FeedItem({ item, onLike, onComment, onShare, onBookmark, onReport }: any) {
-  const isReview = item.type === 'review';
-  const content = isReview ? item.content : item.markdown_content || item.canvas_json;
-  const title = item.titles;
-  const user = item.user;
+const mascot = require('../../assets/brand/mascot.png');
 
-  return (
-    <Card className="mb-4">
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => {}} activeOpacity={0.7}>
-          <Avatar
-            source={user?.avatar_url ? { uri: user.avatar_url } : undefined}
-            fallback={user?.display_name || user?.username || 'U'}
-            size="sm"
-          />
-        </TouchableOpacity>
-        <View style={[styles.headerInfo, { flex: 1 }]}>
-          <TouchableOpacity onPress={() => {}} activeOpacity={0.7}>
-            <UIText className="text-body-sm font-semibold text-fg">
-              {user?.display_name || user?.username}
-            </UIText>
-          </TouchableOpacity>
-          <UIText className="text-body-xs text-fg-muted">
-            {formatRelativeTime(item.created_at)} · {title ? (title.type === 'movie' ? 'Filme' : 'Série') : ''}
-          </UIText>
-        </View>
-        {title && (
-          <TouchableOpacity onPress={() => {}} activeOpacity={0.7} style={styles.titleBadge}>
-            <UIText className="text-body-xs font-medium text-fg" numberOfLines={1}>
-              {title.title}
-            </UIText>
-          </TouchableOpacity>
-        )}
-      </View>
-
-      <View style={styles.content}>
-        {title && title.poster_path && (
-          <TouchableOpacity onPress={() => {}} activeOpacity={0.7} style={styles.posterThumb}>
-            <Image
-              source={{ uri: `https://image.tmdb.org/t/p/w185${title.poster_path}` }}
-              style={styles.posterImage}
-              resizeMode="cover"
-            />
-          </TouchableOpacity>
-        )}
-        <View style={{ flex: 1 }}>
-          {isReview && item.rating_overall && (
-            <View style={styles.ratingRow}>
-              {[...Array(10)].map((_, i) => (
-                <UIText
-                  key={i}
-                  className={cn('text-body-sm', i < Math.round(item.rating_overall) ? 'text-warning' : 'text-fg-subtle')}
-                >
-                  ★
-                </UIText>
-              ))}
-              <UIText className="text-body-sm font-medium text-fg ml-2">
-                {item.rating_overall.toFixed(1)}
-              </UIText>
-            </View>
-          )}
-          <UIText className="text-body-md text-fg" numberOfLines={4} style={styles.contentText}>
-            {content}
-          </UIText>
-          {isReview && item.rating_criteria && item.rating_criteria.length > 0 && (
-            <View style={styles.criteriaRow}>
-              {item.rating_criteria.slice(0, 3).map((c: any, i: number) => (
-                <Badge key={i} variant="outline" className="text-xs">
-                  {c.name}: {c.value}
-                </Badge>
-              ))}
-            </View>
-          )}
-        </View>
-      </View>
-
-      <View style={styles.actions}>
-        <TouchableOpacity onPress={onLike} style={styles.actionBtn} activeOpacity={0.7}>
-          <Heart
-            size={20}
-            color={item.user_like ? '#F4743B' : '#8A90A0'}
-            fill={item.user_like ? '#F4743B' : 'none'}
-          />
-          <UIText style={[
-            styles.actionText,
-            item.user_like ? { color: '#F4743B' } : { color: '#8A90A0' }
-          ]}>
-            {item.likes_count || 0}
-          </UIText>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={onComment} style={styles.actionBtn} activeOpacity={0.7}>
-          <MessageSquare
-            size={20} color={'#8A90A0'}
-          />
-          <UIText style={[styles.actionText, { color: '#8A90A0' }]}>
-            {item.comments_count || 0}
-          </UIText>
-        </TouchableOpacity>
-        <TouchableOpacity onPress={onShare} style={styles.actionBtn} activeOpacity={0.7}>
-          <Share2
-            size={20} color={'#8A90A0'}
-          />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={onBookmark} style={styles.actionBtn} activeOpacity={0.7}>
-          <Bookmark
-            size={20} color={'#8A90A0'}
-          />
-        </TouchableOpacity>
-        <TouchableOpacity onPress={onReport} style={[styles.actionBtn, styles.actionBtnRight]} activeOpacity={0.7}>
-          <MoreHorizontal
-            size={20} color={'#8A90A0'}
-          />
-        </TouchableOpacity>
-      </View>
-    </Card>
-  );
-}
-
-function FeedSkeleton() {
-  return (
-    <View style={styles.skeletonContainer}>
-      {[1, 2, 3].map((_, i) => (
-        <Card key={i} className="mb-4">
-          <View style={styles.skeletonHeader}>
-            <Skeleton style={styles.skeletonAvatar} />
-            <View style={{ gap: 4 }}>
-              <Skeleton style={styles.skeletonName} />
-              <Skeleton style={styles.skeletonMeta} />
-            </View>
-          </View>
-          <View style={styles.skeletonContent}>
-            <Skeleton style={styles.skeletonPoster} />
-            <View style={{ flex: 1, gap: 8 }}>
-              <Skeleton style={styles.skeletonTextLong} />
-              <Skeleton style={styles.skeletonTextShort} />
-            </View>
-          </View>
-          <View style={styles.skeletonActions}>
-            {[1, 2, 3, 4].map((_, j) => (
-              <Skeleton key={j} style={styles.skeletonActionBtn} />
-            ))}
-          </View>
-        </Card>
-      ))}
-    </View>
-  );
+function greeting(date = new Date()) {
+  const h = date.getHours();
+  if (h >= 5 && h < 12) return 'Bom dia';
+  if (h >= 12 && h < 18) return 'Boa tarde';
+  return 'Boa noite';
 }
 
 export default function FeedScreen() {
-  const { user, loading: authLoading } = useAuth();
-  const [refreshing, setRefreshing] = useState(false);
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { userId, profile } = useMe();
+  const [scope, setScope] = useState<FeedScope>('following');
+  const feed = useFeed(userId, scope);
+  const watching = useUserTitles(userId, 'watching');
+  const items = useMemo(() => feed.data?.pages.flat() ?? [], [feed.data]);
+  const firstName = (profile?.display_name || profile?.username || '').split(' ')[0];
 
-  const { data: feed, isLoading, error, refetch } = useFeed(user?.id || null);
+  const continueWatching = ((watching.data ?? []) as unknown as ListEntry[]).filter((e) => e.titles).slice(0, 10);
 
-  useFocusEffect(
-    useCallback(() => {
-      refetch();
-    }, [refetch])
-  );
-
-  const handleRefresh = useCallback(async () => {
-    setRefreshing(true);
-    await refetch();
-    setRefreshing(false);
-  }, [refetch]);
-
-  if (authLoading) {
-    return (
-      <Box className="flex-1 bg-bg items-center justify-center">
-        <ActivityIndicator size="large" color="#F4743B" />
-      </Box>
-    );
-  }
-
-  if (!user) {
-    return (
-      <Box className="flex-1 bg-bg items-center justify-center p-4">
-        <UIText className="text-heading-md font-bold text-fg text-center mb-4">
-          Descubra o que seus amigos estão assistindo
-        </UIText>
-        <UIText className="text-body-md text-fg-muted text-center mb-6">
-          Siga pessoas para ver reviews, teorias e atividades no seu feed.
-        </UIText>
-        <Button variant="primary" onPress={() => {}}>
-          Explorar pessoas
-        </Button>
-      </Box>
-    );
-  }
-
-  return (
-    <Box className="flex-1 bg-bg" style={{ flex: 1 }}>
-      <View style={styles.header}>
-        <UIText className="text-display-md font-bold text-fg">Feed</UIText>
-        <UIText className="text-body-sm text-fg-muted mt-1">
-          Atividade de quem você segue
-        </UIText>
+  const header = (
+    <View className="gap-6 pb-4" style={{ paddingTop: insets.top + 12 }}>
+      <View className="flex-row items-start justify-between px-5">
+        <View className="flex-1 gap-0.5 pr-4">
+          <Text className="text-body-sm text-fg-muted">{greeting()}{firstName ? ',' : ''}</Text>
+          <Text className="text-display-sm" numberOfLines={1}>
+            {firstName || 'cinéfilo'}
+          </Text>
+        </View>
+        <Pressable onPress={() => router.push('/profile' as Href)} accessibilityRole="button" accessibilityLabel="Seu perfil">
+          <Avatar source={profile?.avatar_url ? { uri: profile.avatar_url } : undefined} fallback={firstName || '?'} size="md" />
+        </Pressable>
       </View>
 
-      <FlatList
-        data={(feed || []) as any[]}
-        keyExtractor={item => item.id}
-        renderItem={({ item }) => (
-          <FeedItem
-            item={item}
-            onLike={() => {}}
-            onComment={() => {}}
-            onShare={() => {}}
-            onBookmark={() => {}}
-            onReport={() => {}}
-          />
-        )}
-        ItemSeparatorComponent={() => <View style={styles.separator} />}
-        ListEmptyComponent={
-          <Box className="flex-1 items-center justify-center p-8">
-            <Heart
-            size={64} color={'#8A90A0'} opacity={0.5}
-          />
-            <UIText style={styles.emptyTitle}>
-              Feed vazio
-            </UIText>
-            <UIText style={styles.emptyText}>
-              Siga pessoas para ver reviews, teorias e atividades delas aqui.
-            </UIText>
-            <Button variant="secondary" onPress={() => {}}>
-              Descobrir pessoas
-            </Button>
-          </Box>
+      {continueWatching.length > 0 && (
+        <View className="gap-3">
+          <Text className="px-5 text-heading-sm">Continue de onde parou</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-3 px-5">
+            {continueWatching.map((e, i) => (
+              <Enter key={e.id} index={i}>
+                <Pressable
+                  onPress={() => router.push(`/title/${titleRouteId(e.titles!.type, e.titles!.tmdb_id)}` as Href)}
+                  className="w-[104px] gap-1.5 active:opacity-80"
+                  accessibilityRole="link"
+                  accessibilityLabel={`${e.titles!.title}, ${Math.round(entryProgress(e) * 100)}% visto`}
+                >
+                  <Poster path={e.titles!.poster_path} title={e.titles!.title} width={104} />
+                  <ProgressBar value={entryProgress(e)} />
+                  <Text className="text-caption" numberOfLines={1}>
+                    {e.titles!.title}
+                  </Text>
+                </Pressable>
+              </Enter>
+            ))}
+          </ScrollView>
+        </View>
+      )}
+
+      <View className="px-5">
+        <Segmented
+          value={scope}
+          onChange={setScope}
+          options={[
+            { value: 'following', label: 'Quem eu sigo' },
+            { value: 'everyone', label: 'Todo mundo' },
+          ]}
+          accessibilityLabel="De quem ver publicações"
+        />
+      </View>
+    </View>
+  );
+
+  const empty = feed.isLoading ? (
+    <View className="gap-3 px-5">
+      <Skeleton height={170} />
+      <Skeleton height={170} />
+      <Skeleton height={120} />
+    </View>
+  ) : feed.isError ? (
+    <EmptyState
+      icon="cloud-offline-outline"
+      title="O feed não carregou"
+      description={feed.error?.message}
+      action={<Button onPress={() => feed.refetch()}>Tentar de novo</Button>}
+    />
+  ) : scope === 'following' ? (
+    <View className="items-center gap-2 px-8 pt-6">
+      <Image source={mascot} style={{ width: 96, height: 90 }} resizeMode="contain" accessible={false} />
+      <Text className="text-center text-heading-sm">Por aqui ainda está calmo.</Text>
+      <Text className="text-center text-body-sm text-fg-muted">
+        Quando quem você segue publicar reviews e teorias, elas aparecem aqui. Enquanto isso, veja o que a comunidade anda dizendo.
+      </Text>
+      <View className="mt-3 w-full gap-2">
+        <Button onPress={() => setScope('everyone')}>Ver publicações de todo mundo</Button>
+        <Button variant="ghost" onPress={() => router.push('/search' as Href)}>
+          Buscar um título
+        </Button>
+      </View>
+    </View>
+  ) : (
+    <EmptyState icon="sparkles-outline" title="Ninguém publicou nada ainda." description="Que tal ser a primeira review do Cinefolify?" action={<Button onPress={() => router.push('/search' as Href)}>Escolher um título</Button>} />
+  );
+
+  return (
+    <View className="flex-1 bg-bg">
+      <FlatList<FeedItem>
+        data={items}
+        keyExtractor={(item) => `${item.type}-${item.id}`}
+        renderItem={({ item, index }) => {
+          const card = <ContentCard item={fromFeed(item)} currentUserId={userId} showTitle />;
+          return <View className="px-5 pb-3">{index < 6 ? <Enter index={index}>{card}</Enter> : card}</View>;
+        }}
+        ListHeaderComponent={header}
+        ListEmptyComponent={empty}
+        ListFooterComponent={
+          feed.isFetchingNextPage ? (
+            <View className="py-6">
+              <ActivityIndicator color="#F4743B" />
+            </View>
+          ) : items.length > 0 && !feed.hasNextPage ? (
+            <Text className="py-8 text-center text-caption text-fg-subtle">Isso é tudo por enquanto.</Text>
+          ) : null
         }
+        onEndReached={() => feed.hasNextPage && !feed.isFetchingNextPage && feed.fetchNextPage()}
+        onEndReachedThreshold={0.6}
         refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} colors={['#F4743B']} />
+          <RefreshControl
+            refreshing={feed.isRefetching && !feed.isFetchingNextPage}
+            onRefresh={() => {
+              feed.refetch();
+              watching.refetch();
+            }}
+            tintColor="#F4743B"
+            progressViewOffset={insets.top}
+          />
         }
-        contentContainerStyle={styles.listContent}
+        contentContainerStyle={{ paddingBottom: 24 }}
+        showsVerticalScrollIndicator={false}
       />
-    </Box>
+    </View>
   );
 }
-
-const styles = StyleSheet.create({
-  header: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 16,
-  },
-  separator: {
-    height: 16,
-  },
-  listContent: {
-    paddingHorizontal: 16,
-    paddingBottom: 100,
-  },
-  skeletonContainer: {
-    paddingHorizontal: 16,
-    paddingBottom: 100,
-  },
-  skeletonHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingBottom: 12,
-  },
-  skeletonAvatar: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-  },
-  skeletonName: {
-    height: 16,
-    width: 100,
-    borderRadius: 4,
-  },
-  skeletonMeta: {
-    height: 12,
-    width: 80,
-    borderRadius: 4,
-  },
-  skeletonContent: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 12,
-  },
-  skeletonPoster: {
-    width: 60,
-    height: 90,
-    borderRadius: 8,
-  },
-  skeletonTextLong: {
-    height: 16,
-    width: '100%',
-    borderRadius: 4,
-  },
-  skeletonTextShort: {
-    height: 16,
-    width: '60%',
-    borderRadius: 4,
-  },
-  skeletonActions: {
-    flexDirection: 'row',
-    gap: 16,
-  },
-  skeletonActionBtn: {
-    width: 40,
-    height: 20,
-    borderRadius: 4,
-  },
-  feedItem: {
-    marginBottom: 16,
-  },
-  itemHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  headerInfo: {
-    flex: 1,
-    marginLeft: 8,
-  },
-  titleBadge: {
-    backgroundColor: '#EFF1E6',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-    maxWidth: '40%',
-  },
-  content: {
-    flexDirection: 'row',
-    gap: 12,
-    marginBottom: 12,
-  },
-  posterThumb: {
-    width: 60,
-    height: 90,
-    borderRadius: 8,
-    overflow: 'hidden',
-    flexShrink: 0,
-  },
-  posterImage: {
-    width: '100%',
-    height: '100%',
-  },
-  ratingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  contentText: {
-    lineHeight: 22,
-  },
-  criteriaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 8,
-  },
-  actions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingTop: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#E3E6DA',
-  },
-  actionBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    flex: 1,
-    justifyContent: 'center',
-  },
-  actionBtnRight: {
-    justifyContent: 'flex-end',
-    paddingRight: 0,
-  },
-  actionText: {
-    fontSize: 12,
-    fontWeight: '500',
-    marginLeft: 4,
-  },
-  emptyTitle: {
-    fontSize: 18,
-    lineHeight: 26,
-    fontWeight: '600',
-    letterSpacing: 0,
-    fontFamily: 'Comfortaa_700Bold',
-    color: '#373F51',
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  emptyText: {
-    fontSize: 16,
-    lineHeight: 24,
-    fontWeight: '400',
-    letterSpacing: 0,
-    fontFamily: 'Poppins_400Regular',
-    color: '#646B7D',
-    textAlign: 'center',
-    paddingHorizontal: 32,
-    marginBottom: 16,
-  },
-});
-
