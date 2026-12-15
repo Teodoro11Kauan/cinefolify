@@ -81,17 +81,3 @@ export function tmdbToTitleRow(type: 'movie' | 'tv', d: AnyDetails) {
     seasons: tv?.seasons ?? [],
   };
 }
-
-/** Papel do JWT (o gateway do Supabase já validou a assinatura). */
-export function jwtRole(req: Request): string | null {
-  const auth = req.headers.get('Authorization') ?? '';
-  const token = auth.replace(/^Bearer\s+/i, '');
-  const payload = token.split('.')[1];
-  if (!payload) return null;
-  try {
-    const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
-    return (JSON.parse(json) as { role?: string }).role ?? null;
-  } catch {
-    return null;
-  }
-}

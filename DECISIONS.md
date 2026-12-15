@@ -565,7 +565,9 @@ O tldraw não roda no React Native. No app, teorias em quadro mostram o texto da
 **Data:** 2026-12-15 · **Status:** ✅ Código pronto; falta deploy
 
 ### Decisão
-`supabase/functions/tmdb` recebe `?path=` (mesmo contrato do client), aceita só caminhos de leitura conhecidos, cacheia em memória e na tabela `tmdb_cache` (6 h para buscas e listas, 24 h para detalhes, 7 dias para gêneros) e limita 120 requisições por minuto por IP. Com `EXPO_PUBLIC_TMDB_PROXY_URL` definido, os apps usam o proxy e a chave do TMDB sai do app. `tmdb-sync` (só service role) atualiza títulos com mais de 7 dias.
+`supabase/functions/tmdb` recebe `?path=` (mesmo contrato do client), aceita só caminhos de leitura conhecidos, cacheia em memória e na tabela `tmdb_cache` (6 h para buscas e listas, 24 h para detalhes, 7 dias para gêneros) e limita 120 requisições por minuto por IP. Com `EXPO_PUBLIC_TMDB_PROXY_URL` definido, os apps usam o proxy e a chave do TMDB sai do app. `tmdb-sync` (só com o segredo `TMDB_SYNC_SECRET`, guardado no Vault para o cron) atualiza títulos com mais de 7 dias.
+
+As duas funções rodam com `verify_jwt = false`: as chaves novas do Supabase (`sb_publishable_`/`sb_secret_`) não são JWT e o gateway recusaria todas as chamadas. A autorização fica dentro de cada função, nunca lendo o papel de um JWT sem verificar a assinatura.
 
 ---
 

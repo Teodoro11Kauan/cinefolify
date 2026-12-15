@@ -1,1 +1,10 @@
 project_id = "mvcqyexydmuhzhwzztvo"
+
+# As chaves novas (sb_publishable_ / sb_secret_) não são JWT: com a verificação
+# ligada, o gateway recusaria todas as chamadas. Cada função se protege sozinha
+# (tmdb: caminhos permitidos + limite por IP; tmdb-sync: TMDB_SYNC_SECRET).
+[functions.tmdb]
+verify_jwt = false
+
+[functions.tmdb-sync]
+verify_jwt = false

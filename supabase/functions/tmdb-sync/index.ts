@@ -1,26 +1,25 @@
 // Atualiza títulos que estão há mais de 7 dias sem sincronizar (os mais
 // populares primeiro) e limpa o cache vencido do proxy.
 //
-// Só roda com a service role:
+// Só roda com o segredo do cron (TMDB_SYNC_SECRET):
 //   curl -X POST "$SUPABASE_URL/functions/v1/tmdb-sync?limit=40" \
-//     -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY"
+//     -H "Authorization: Bearer $TMDB_SYNC_SECRET"
 // Para rodar todo dia, agende com pg_cron + pg_net (ver supabase/functions/README.md).
 
-import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { adminClient, bearerMatches } from '../_shared/admin.ts';
 import { corsHeaders, json } from '../_shared/cors.ts';
-import { jwtRole, tmdbGet, tmdbToTitleRow } from '../_shared/tmdb.ts';
+import { tmdbGet, tmdbToTitleRow } from '../_shared/tmdb.ts';
 
 const STALE_DAYS = 7;
 const CONCURRENCY = 4;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  if (jwtRole(req) !== 'service_role') return json({ error: 'Só a service role pode sincronizar.' }, 403);
+  if (req.method !== 'POST') return json({ error: 'Use POST.' }, 405);
+  if (!bearerMatches(req, Deno.env.get('TMDB_SYNC_SECRET'))) return json({ error: 'Não autorizado.' }, 401);
 
-  const supabaseUrl = Deno.env.get('SUPABASE_URL');
-  const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (!supabaseUrl || !serviceKey) return json({ error: 'SUPABASE_URL/SERVICE_ROLE_KEY ausentes.' }, 500);
-  const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
+  const db = adminClient();
+  if (!db) return json({ error: 'Falta a chave de servidor (SB_SECRET_KEY ou SUPABASE_SERVICE_ROLE_KEY).' }, 500);
 
   const url = new URL(req.url);
   const limit = Math.min(100, Math.max(1, parseInt(url.searchParams.get('limit') ?? '40', 10) || 40));

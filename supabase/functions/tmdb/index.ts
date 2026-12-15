@@ -2,12 +2,14 @@
 //
 // Contrato (o mesmo de packages/api/src/tmdb-client.ts):
 //   GET /functions/v1/tmdb?path=/movie/603&language=pt-BR
-//   Headers: apikey + Authorization: Bearer <anon key> (o gateway exige JWT)
+//   Headers: apikey + Authorization: Bearer <anon/publishable key>
+//   Roda com verify_jwt = false (config.toml): a chave sb_publishable_ não é
+//   JWT. É leitura pública; a proteção é a lista de caminhos e o limite por IP.
 //
 // Cache em duas camadas: memória da instância (rápido, some no cold start) e
 // tabela public.tmdb_cache (migration 20261215130000), que só a service role lê.
 
-import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { adminClient, runInBackground } from '../_shared/admin.ts';
 import { corsHeaders, json } from '../_shared/cors.ts';
 import { TmdbError, tmdbGet } from '../_shared/tmdb.ts';
 
@@ -92,9 +94,8 @@ function memorySet(key: string, body: string, expires: number) {
   if (memory.size > MEMORY_MAX) memory.delete(memory.keys().next().value!);
 }
 
-const supabaseUrl = Deno.env.get('SUPABASE_URL');
-const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-const db = supabaseUrl && serviceKey ? createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } }) : null;
+// Sem chave de servidor o proxy funciona igual, só sem o cache em tabela
+const db = adminClient();
 
 function ok(body: string, ttl: number, cache: 'HIT' | 'MISS' | 'DB') {
   return new Response(body, {
@@ -154,10 +155,14 @@ Deno.serve(async (req) => {
     const expires = now + ttl * 1000;
     memorySet(key, body, expires);
     if (db) {
-      // Não espera a gravação para responder
-      db.from('tmdb_cache')
-        .upsert({ key, body: JSON.parse(body), expires_at: new Date(expires).toISOString() })
-        .then(({ error }) => error && console.error('tmdb_cache upsert', error.message));
+      // Responde já; a gravação termina em segundo plano
+      runInBackground(
+        Promise.resolve(
+          db.from('tmdb_cache').upsert({ key, body: JSON.parse(body), expires_at: new Date(expires).toISOString() })
+        ).then(({ error }) => {
+          if (error) console.error('tmdb_cache upsert', error.message);
+        })
+      );
     }
     return ok(body, ttl, 'MISS');
   } catch (e) {
