@@ -1,5 +1,6 @@
 // Precisa vir antes de qualquer import que use URL/URLSearchParams (supabase-js)
 import 'react-native-url-polyfill/auto';
+import '../src/lib/interop';
 import { useEffect } from 'react';
 import { ActivityIndicator, View, useColorScheme } from 'react-native';
 import { Stack, SplashScreen, useRouter, useSegments, type Href } from 'expo-router';
