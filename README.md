@@ -1,113 +1,82 @@
----
-tipo: projeto
-atualizado: 2026-12-06
-tags: [cinefolify, app, expo, supabase, tauri, tmdb]
----
-
 # Cinefolify
 
-**Aplicativo multiplataforma (iOS, Android, Web, Desktop) para gerenciar filmes/séries, reviews, teorias e rede social.**
+Aplicativo para organizar filmes e séries, escrever reviews e registrar teorias. A proposta é juntar a organização do Letterboxd, as anotações do Obsidian e a comunidade do Reddit.
 
-## Visão
+> **Em desenvolvimento.** O app mobile/web é a parte mais avançada. O desktop ainda tem telas provisórias.
 
-Um "Letterboxd + Obsidian + Reddit" para cinéfilos — onde você organiza o que assiste, escreve reviews com critérios personalizados, cria teorias em canvas infinito (estilo Obsidian) e compartilha com uma comunidade.
+## Situação
 
-## Stack Decidida
+**Já tem código**
 
-| Camada | Tecnologia |
-|--------|------------|
-| **Frontend Mobile/Web** | Expo Router v3 (React Native + Web) |
-| **Desktop** | Tauri v2 (Rust + WebView nativo) |
-| **Backend/BaaS** | Supabase (Postgres + Auth + Realtime + Storage + Edge Functions) |
-| **Estado + Cache** | TanStack Query v5 + Supabase Realtime |
-| **API Externa** | TMDB (The Movie Database) |
-| **Canvas/Teorias** | Tldraw (canvas infinito, nodes/arrows/notes) |
-| **Autenticação** | Supabase Auth (email/senha + Google OAuth) |
-| **Tipografia** | Syne (display) + DM Sans / Inter (corpo) — *anti-Inter-only* |
-| **Paleta** | Terrosa/Orgânica — off-white, verde-oliva, terracota, azul-petróleo, cinzas quentes |
-| **Animações** | Motion (framer-motion) — springs calibradas, stagger, prefers-reduced-motion |
+- Cadastro e login
+- Busca de filmes e séries pelo TMDB
+- Listas pessoais e progresso por episódio e temporada
+- Reviews do título ou de um episódio, com nota, aviso de spoiler e visibilidade
+- Teorias em Markdown
+- Perfil do usuário
 
-## Modelo de Dados (Resumo)
+**Planejado**
 
-```
-User → Profile, Settings
-Title (cache TMDB) → Movie/TV metadata
-UserTitle → status (watched/watching/interested), progress, rating.custom[]
-Review → title/episode, markdown, rating, spoilers, visibility
-Theory → canvas (tldraw JSON) | markdown, por título
-Follow → user ↔ user
-Feed → reviews + theories + activity dos seguidos
-Notification → like, comment, follow, mention
-```
+- Critérios de avaliação personalizados
+- Canvas infinito para teorias
+- Curtidas, comentários e notificações
+- Importação e exportação de dados
+- App desktop completo
 
-## MVP (v1.0) — Escopo
+O detalhamento fica no [TODO.md](TODO.md).
 
-- [x] Auth: email/senha + Google OAuth + recuperação senha
-- [x] Busca TMDB + cache local (title, seasons, episodes, images)
-- [x] Listas: Assistidos / Assistindo / Interesse + progresso por episódio
-- [x] Reviews: título inteiro OU episódio específico + nota geral + critérios customizados
-- [x] Critérios: globais + por título (criar, editar, reordenar)
-- [x] Teorias: Canvas infinito (Tldraw) + Markdown por título, múltiplas por título
-- [x] Feed Social: seguir usuários, feed cronológico, like, comment
-- [x] Notificações: in-app (like, comment, follow, mention)
-- [x] Perfil público: avatar, bio, stats, reviews, teorias, listas
-- [x] Export/Import: JSON + Markdown (reviews, teorias, listas)
-- [x] Desktop: Tauri build assinado (Windows/macOS)
-- [x] PWA: Installável no mobile/web
+## Tecnologias
 
-## Pós-MVP (v1.1+)
+| Parte | Tecnologia |
+| --- | --- |
+| Mobile e web | Expo, Expo Router, React Native e NativeWind |
+| Desktop | Tauri 2, React e Vite |
+| Banco e login | Supabase (PostgreSQL) |
+| Dados de filmes | API do TMDB |
+| Monorepo | pnpm workspaces e TypeScript |
 
-- [ ] IA: resumo de reviews, sugestões de filmes, detecção de spoilers
-- [ ] Colaboração em canvas (multiplayer Tldraw)
-- [ ] Listas colaborativas / watch parties
-- [ ] Modo offline completo (WatermelonDB + sync)
-- [ ] Apps TV (Apple TV, Android TV)
-- [ ] API pública para terceiros
-
-## Estrutura do Projeto (Monorepo)
+## Estrutura
 
 ```
-cinefolify/
 ├── apps/
-│   ├── mobile/          # Expo Router (iOS, Android, Web)
-│   ├── desktop/         # Tauri v2 (Rust + WebView)
-│   └── web/             # Build estático para PWA/hosting
+│   ├── mobile/      App iOS, Android e web
+│   └── desktop/     App desktop
 ├── packages/
-│   ├── ui/              # Componentes compartilhados (React Native + Web)
-│   ├── core/            # Types, schemas, utils, hooks
-│   ├── api/             # Supabase client, TMDB client, Edge Functions
-│   └── config/          # Tailwind, TypeScript, ESLint, Prettier configs
-├── supabase/
-│   ├── migrations/      # SQL migrations
-│   ├── functions/       # Edge Functions (TMDB sync, notifications, etc.)
-│   └── seed/            # Dados iniciais (critérios globais, etc.)
-└── docs/
-    ├── ARCHITECTURE.md
-    ├── DECISIONS.md     # ADRs
-    ├── API.md
-    └── DEPLOY.md
+│   ├── api/         Clientes do Supabase e do TMDB
+│   ├── core/        Tipos, hooks e utilitários
+│   ├── ui/          Componentes e identidade visual
+│   └── config/      Configurações compartilhadas
+└── supabase/        Migrations do banco
 ```
 
-## Convenções
+## Como rodar
 
-- **Commits:** Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `chore:`)
-- **Branches:** `main` (protegida), `develop`, `feature/*`, `fix/*`, `release/*`
-- **PRs:** Template com checklist, review obrigatório, CI passing
-- **Tipografia:** Syne (títulos) + DM Sans (corpo) — *nada de Inter puro*
-- **Animações:** `stiffness: 280, damping: 24` (padrão), stagger `0.06s`
-- **Reduced Motion:** Respeitar `prefers-reduced-motion: reduce` → disable springs, usar `duration: 0.15s`
+Requisitos: Node.js 20+, pnpm 9+, um projeto no Supabase e uma chave do TMDB. O desktop também exige Rust.
 
-## Links Úteis
+```bash
+git clone https://github.com/Teodoro11Kauan/cinefolify.git
+cd cinefolify
+pnpm install
+cp apps/mobile/.env.example apps/mobile/.env
+```
 
-- [TMDB API Docs](https://developer.themoviedb.org/docs)
-- [Supabase Docs](https://supabase.com/docs)
-- [Expo Router v3](https://expo.github.io/router/docs/)
-- [Tauri v2](https://v2.tauri.app/)
-- [Tldraw](https://tldraw.com/)
-- [TanStack Query v5](https://tanstack.com/query/latest)
-- [Motion](https://motion.dev/)
+Preencha o `.env`, aplique as migrations com `pnpm db:push` e inicie:
 
----
+```bash
+pnpm dev:mobile     # mobile e web
+pnpm dev:desktop    # desktop
+```
 
-> **Registrado em:** 2026-12-06  
-> **Próxima ação:** Configurar GitHub CLI + criar repositório + primeiro commit
+## Documentação
+
+- [Arquitetura](ARCHITECTURE.md)
+- [Decisões técnicas](DECISIONS.md)
+- [Tarefas e planejamento](TODO.md)
+
+## Licença
+
+MIT. Veja [LICENSE](LICENSE).
+
+## Autor
+
+Desenvolvido por [Kauan Teodoro Lucio](https://github.com/Teodoro11Kauan).
