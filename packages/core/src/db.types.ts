@@ -175,14 +175,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "avatar_url": string | null,"bio": string | null,"birth_date": string | null,"cover_url": string | null,"created_at": string | null,"display_name": string | null,"id": string,"is_private": boolean | null,"location": string | null,"show_stats": boolean | null,"updated_at": string | null,"username": string,"website": string | null
+                    "avatar_url": string | null,"bio": string | null,"birth_date": string | null,"cover_url": string | null,"created_at": string | null,"display_name": string | null,"favorite_genres": (number)[],"id": string,"is_private": boolean | null,"location": string | null,"onboarded_at": string | null,"show_stats": boolean | null,"updated_at": string | null,"username": string,"website": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "avatar_url"?: string | null,"bio"?: string | null,"birth_date"?: string | null,"cover_url"?: string | null,"created_at"?: string | null,"display_name"?: string | null,"id": string,"is_private"?: boolean | null,"location"?: string | null,"show_stats"?: boolean | null,"updated_at"?: string | null,"username": string,"website"?: string | null
+                    "avatar_url"?: string | null,"bio"?: string | null,"birth_date"?: string | null,"cover_url"?: string | null,"created_at"?: string | null,"display_name"?: string | null,"favorite_genres"?: (number)[],"id": string,"is_private"?: boolean | null,"location"?: string | null,"onboarded_at"?: string | null,"show_stats"?: boolean | null,"updated_at"?: string | null,"username": string,"website"?: string | null
                   }
                   Update: {
-                    "avatar_url"?: string | null,"bio"?: string | null,"birth_date"?: string | null,"cover_url"?: string | null,"created_at"?: string | null,"display_name"?: string | null,"id"?: string,"is_private"?: boolean | null,"location"?: string | null,"show_stats"?: boolean | null,"updated_at"?: string | null,"username"?: string,"website"?: string | null
+                    "avatar_url"?: string | null,"bio"?: string | null,"birth_date"?: string | null,"cover_url"?: string | null,"created_at"?: string | null,"display_name"?: string | null,"favorite_genres"?: (number)[],"id"?: string,"is_private"?: boolean | null,"location"?: string | null,"onboarded_at"?: string | null,"show_stats"?: boolean | null,"updated_at"?: string | null,"username"?: string,"website"?: string | null
                   }
                   Relationships: [
                     
@@ -209,14 +209,14 @@ isOneToOne: false
                   ]
                 },"reviews": {
                   Row: {
-                    "comments_count": number | null,"content": string,"content_html": string | null,"created_at": string | null,"episode_number": number | null,"id": string,"likes_count": number | null,"rating_criteria": Json | null,"rating_overall": number,"season_number": number | null,"spoilers": boolean | null,"title_id": number,"updated_at": string | null,"user_id": string,"visibility": Database["public"]['Enums']["review_visibility"] | null
+                    "comments_count": number | null,"content": string,"content_html": string | null,"created_at": string | null,"edited_at": string | null,"episode_number": number | null,"id": string,"likes_count": number | null,"rating_criteria": Json | null,"rating_overall": number,"season_number": number | null,"spoilers": boolean | null,"title_id": number,"updated_at": string | null,"user_id": string,"visibility": Database["public"]['Enums']["review_visibility"] | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "comments_count"?: number | null,"content": string,"content_html"?: string | null,"created_at"?: string | null,"episode_number"?: number | null,"id"?: string,"likes_count"?: number | null,"rating_criteria"?: Json | null,"rating_overall": number,"season_number"?: number | null,"spoilers"?: boolean | null,"title_id": number,"updated_at"?: string | null,"user_id": string,"visibility"?: Database["public"]['Enums']["review_visibility"] | null
+                    "comments_count"?: number | null,"content": string,"content_html"?: string | null,"created_at"?: string | null,"edited_at"?: string | null,"episode_number"?: number | null,"id"?: string,"likes_count"?: number | null,"rating_criteria"?: Json | null,"rating_overall": number,"season_number"?: number | null,"spoilers"?: boolean | null,"title_id": number,"updated_at"?: string | null,"user_id": string,"visibility"?: Database["public"]['Enums']["review_visibility"] | null
                   }
                   Update: {
-                    "comments_count"?: number | null,"content"?: string,"content_html"?: string | null,"created_at"?: string | null,"episode_number"?: number | null,"id"?: string,"likes_count"?: number | null,"rating_criteria"?: Json | null,"rating_overall"?: number,"season_number"?: number | null,"spoilers"?: boolean | null,"title_id"?: number,"updated_at"?: string | null,"user_id"?: string,"visibility"?: Database["public"]['Enums']["review_visibility"] | null
+                    "comments_count"?: number | null,"content"?: string,"content_html"?: string | null,"created_at"?: string | null,"edited_at"?: string | null,"episode_number"?: number | null,"id"?: string,"likes_count"?: number | null,"rating_criteria"?: Json | null,"rating_overall"?: number,"season_number"?: number | null,"spoilers"?: boolean | null,"title_id"?: number,"updated_at"?: string | null,"user_id"?: string,"visibility"?: Database["public"]['Enums']["review_visibility"] | null
                   }
                   Relationships: [
                     {
@@ -235,14 +235,14 @@ isOneToOne: false
                   ]
                 },"theories": {
                   Row: {
-                    "canvas_json": Json | null,"created_at": string | null,"id": string,"is_private": boolean | null,"markdown_content": string | null,"name": string,"title_id": number,"type": Database["public"]['Enums']["theory_type"],"updated_at": string | null,"user_id": string
+                    "canvas_json": Json | null,"comments_count": number,"created_at": string | null,"edited_at": string | null,"id": string,"likes_count": number,"markdown_content": string | null,"name": string,"title_id": number,"type": Database["public"]['Enums']["theory_type"],"updated_at": string | null,"user_id": string,"visibility": Database["public"]['Enums']["review_visibility"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "canvas_json"?: Json | null,"created_at"?: string | null,"id"?: string,"is_private"?: boolean | null,"markdown_content"?: string | null,"name": string,"title_id": number,"type"?: Database["public"]['Enums']["theory_type"],"updated_at"?: string | null,"user_id": string
+                    "canvas_json"?: Json | null,"comments_count"?: number,"created_at"?: string | null,"edited_at"?: string | null,"id"?: string,"likes_count"?: number,"markdown_content"?: string | null,"name": string,"title_id": number,"type"?: Database["public"]['Enums']["theory_type"],"updated_at"?: string | null,"user_id": string,"visibility"?: Database["public"]['Enums']["review_visibility"]
                   }
                   Update: {
-                    "canvas_json"?: Json | null,"created_at"?: string | null,"id"?: string,"is_private"?: boolean | null,"markdown_content"?: string | null,"name"?: string,"title_id"?: number,"type"?: Database["public"]['Enums']["theory_type"],"updated_at"?: string | null,"user_id"?: string
+                    "canvas_json"?: Json | null,"comments_count"?: number,"created_at"?: string | null,"edited_at"?: string | null,"id"?: string,"likes_count"?: number,"markdown_content"?: string | null,"name"?: string,"title_id"?: number,"type"?: Database["public"]['Enums']["theory_type"],"updated_at"?: string | null,"user_id"?: string,"visibility"?: Database["public"]['Enums']["review_visibility"]
                   }
                   Relationships: [
                     {
@@ -261,14 +261,14 @@ isOneToOne: false
                   ]
                 },"titles": {
                   Row: {
-                    "backdrop_path": string | null,"episode_run_time": (number)[] | null,"external_ids": Json | null,"first_air_date": string | null,"genres": Json | null,"id": number,"last_air_date": string | null,"networks": Json | null,"number_of_episodes": number | null,"number_of_seasons": number | null,"origin_country": (string)[] | null,"original_title": string | null,"overview": string | null,"popularity": number | null,"poster_path": string | null,"production_countries": Json | null,"release_date": string | null,"seasons": Json | null,"spoken_languages": Json | null,"status": string | null,"title": string,"tmdb_id": number,"type": Database["public"]['Enums']["title_type"],"updated_at": string | null,"vote_average": number | null,"vote_count": number | null
+                    "backdrop_path": string | null,"episode_run_time": (number)[] | null,"external_ids": Json | null,"first_air_date": string | null,"genres": Json | null,"id": number,"last_air_date": string | null,"networks": Json | null,"number_of_episodes": number | null,"number_of_seasons": number | null,"origin_country": (string)[] | null,"original_title": string | null,"overview": string | null,"popularity": number | null,"poster_path": string | null,"production_countries": Json | null,"release_date": string | null,"runtime": number | null,"seasons": Json | null,"spoken_languages": Json | null,"status": string | null,"title": string,"tmdb_id": number,"type": Database["public"]['Enums']["title_type"],"updated_at": string | null,"vote_average": number | null,"vote_count": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "backdrop_path"?: string | null,"episode_run_time"?: (number)[] | null,"external_ids"?: Json | null,"first_air_date"?: string | null,"genres"?: Json | null,"id"?: number,"last_air_date"?: string | null,"networks"?: Json | null,"number_of_episodes"?: number | null,"number_of_seasons"?: number | null,"origin_country"?: (string)[] | null,"original_title"?: string | null,"overview"?: string | null,"popularity"?: number | null,"poster_path"?: string | null,"production_countries"?: Json | null,"release_date"?: string | null,"seasons"?: Json | null,"spoken_languages"?: Json | null,"status"?: string | null,"title": string,"tmdb_id": number,"type": Database["public"]['Enums']["title_type"],"updated_at"?: string | null,"vote_average"?: number | null,"vote_count"?: number | null
+                    "backdrop_path"?: string | null,"episode_run_time"?: (number)[] | null,"external_ids"?: Json | null,"first_air_date"?: string | null,"genres"?: Json | null,"id"?: number,"last_air_date"?: string | null,"networks"?: Json | null,"number_of_episodes"?: number | null,"number_of_seasons"?: number | null,"origin_country"?: (string)[] | null,"original_title"?: string | null,"overview"?: string | null,"popularity"?: number | null,"poster_path"?: string | null,"production_countries"?: Json | null,"release_date"?: string | null,"runtime"?: number | null,"seasons"?: Json | null,"spoken_languages"?: Json | null,"status"?: string | null,"title": string,"tmdb_id": number,"type": Database["public"]['Enums']["title_type"],"updated_at"?: string | null,"vote_average"?: number | null,"vote_count"?: number | null
                   }
                   Update: {
-                    "backdrop_path"?: string | null,"episode_run_time"?: (number)[] | null,"external_ids"?: Json | null,"first_air_date"?: string | null,"genres"?: Json | null,"id"?: number,"last_air_date"?: string | null,"networks"?: Json | null,"number_of_episodes"?: number | null,"number_of_seasons"?: number | null,"origin_country"?: (string)[] | null,"original_title"?: string | null,"overview"?: string | null,"popularity"?: number | null,"poster_path"?: string | null,"production_countries"?: Json | null,"release_date"?: string | null,"seasons"?: Json | null,"spoken_languages"?: Json | null,"status"?: string | null,"title"?: string,"tmdb_id"?: number,"type"?: Database["public"]['Enums']["title_type"],"updated_at"?: string | null,"vote_average"?: number | null,"vote_count"?: number | null
+                    "backdrop_path"?: string | null,"episode_run_time"?: (number)[] | null,"external_ids"?: Json | null,"first_air_date"?: string | null,"genres"?: Json | null,"id"?: number,"last_air_date"?: string | null,"networks"?: Json | null,"number_of_episodes"?: number | null,"number_of_seasons"?: number | null,"origin_country"?: (string)[] | null,"original_title"?: string | null,"overview"?: string | null,"popularity"?: number | null,"poster_path"?: string | null,"production_countries"?: Json | null,"release_date"?: string | null,"runtime"?: number | null,"seasons"?: Json | null,"spoken_languages"?: Json | null,"status"?: string | null,"title"?: string,"tmdb_id"?: number,"type"?: Database["public"]['Enums']["title_type"],"updated_at"?: string | null,"vote_average"?: number | null,"vote_count"?: number | null
                   }
                   Relationships: [
                     
@@ -309,7 +309,7 @@ isOneToOne: false
 { Args: { "criteria": Json }; Returns: number
                            },
 "get_feed":
-{ Args: { "p_limit"?: number,"p_user_id": string }; Returns: Json[]
+{ Args: { "p_before"?: string | null,"p_limit"?: number,"p_scope"?: string,"p_user_id": string }; Returns: Json[]
                            },
 "get_follow_counts":
 { Args: { "user_uuid": string }; Returns: {
@@ -341,6 +341,7 @@ isOneToOne: false
 "poster_path": string | null,
 "production_countries": Json | null,
 "release_date": string | null,
+"runtime": number | null,
 "seasons": Json | null,
 "spoken_languages": Json | null,
 "status": string | null,
