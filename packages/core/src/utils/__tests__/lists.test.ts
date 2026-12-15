@@ -16,7 +16,7 @@ const drama = { id: 18, name: 'Drama' };
 const scifi = { id: 878, name: 'Ficção científica' };
 const comedy = { id: 35, name: 'Comédia' };
 
-function entry(partial: Partial<ListEntry> & { titles: Partial<NonNullable<ListEntry['titles']>> }): ListEntry {
+function entry(partial: Omit<Partial<ListEntry>, 'titles'> & { titles: Partial<NonNullable<ListEntry['titles']>> }): ListEntry {
   return {
     id: Math.random().toString(36).slice(2),
     status: 'watched',

@@ -200,8 +200,13 @@ export type UserProfile = Tables<'profiles'>;
 export type ProfileSummary = Pick<UserProfile, 'id' | 'username' | 'display_name' | 'avatar_url'>;
 type TitleSummary = Pick<TitleRow, 'id' | 'tmdb_id' | 'title' | 'poster_path' | 'type'>;
 
-export type UserReview = Tables<'reviews'> & { titles: TitleSummary | null };
-export type UserTheory = Tables<'theories'> & { titles: TitleSummary | null };
+export type UserReview = Tables<'reviews'> & { titles: TitleSummary | null; user_like?: boolean };
+/** Sem canvas_json na listagem do perfil (opcional aqui para compatibilidade). */
+export type UserTheory = Omit<Tables<'theories'>, 'canvas_json'> & {
+  canvas_json?: Json | null;
+  titles: TitleSummary | null;
+  user_like?: boolean;
+};
 
 export type FollowerUser = ProfileSummary;
 export type FollowData = Tables<'follows'> & {
@@ -469,6 +474,8 @@ export function useDeleteUserTitle() {
     {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['user-titles'] });
+        // A tela do título lê a entrada individual: sem isso ela continua "na lista"
+        queryClient.invalidateQueries({ queryKey: ['user-title'] });
       },
     }
   );
@@ -516,25 +523,31 @@ export function useReviews(
   );
 }
 
-export function useUserReviews(userId: string | null) {
+/** Reviews de uma pessoa (perfil). `currentUserId` marca as que eu curti. */
+export function useUserReviews(userId: string | null, currentUserId?: string | null) {
   return useSupabaseQuery<UserReview[]>(
-    ['reviews', 'user', userId],
-    () => supabase
-      .from('reviews')
-      .select(`
-        *,
-        titles (id, tmdb_id, title, poster_path, type)
-      `)
-      .eq('user_id', userId!)
-      .order('created_at', { ascending: false }),
+    ['reviews', 'user', userId, currentUserId ?? null],
+    async () => {
+      const { data, error } = await supabase
+        .from('reviews')
+        .select(`
+          *,
+          titles (id, tmdb_id, title, poster_path, type),
+          my_likes:likes!review_id (id)
+        `)
+        .eq('user_id', userId!)
+        .eq('my_likes.user_id', currentUserId ?? NIL_UUID)
+        .order('created_at', { ascending: false });
+      return { data: data ? withUserLike(data as any[]) : null, error };
+    },
     { enabled: !!userId }
   );
 }
 
 export function useCreateReview() {
   const queryClient = useQueryClient();
-  return useSupabaseMutation(
-    async (review: TablesInsert<'reviews'>) => supabase.from('reviews').insert(review).select().single(),
+  return useSupabaseMutation<Tables<'reviews'>, TablesInsert<'reviews'>>(
+    async (review) => supabase.from('reviews').insert(review).select().single(),
     {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['reviews'] });
@@ -605,25 +618,32 @@ export function useTheories(titleId: number | null, currentUserId?: string | nul
   );
 }
 
-export function useUserTheories(userId: string | null) {
+/** Teorias de uma pessoa (perfil), sem o canvas (pesado; a tela da teoria busca). */
+export function useUserTheories(userId: string | null, currentUserId?: string | null) {
   return useSupabaseQuery<UserTheory[]>(
-    ['theories', 'user', userId],
-    () => supabase
-      .from('theories')
-      .select(`
-        *,
-        titles (id, tmdb_id, title, poster_path, type)
-      `)
-      .eq('user_id', userId!)
-      .order('created_at', { ascending: false }),
+    ['theories', 'user', userId, currentUserId ?? null],
+    async () => {
+      const { data, error } = await supabase
+        .from('theories')
+        .select(`
+          id, user_id, title_id, name, type, markdown_content, visibility, likes_count, comments_count,
+          created_at, updated_at, edited_at,
+          titles (id, tmdb_id, title, poster_path, type),
+          my_likes:likes!theory_id (id)
+        `)
+        .eq('user_id', userId!)
+        .eq('my_likes.user_id', currentUserId ?? NIL_UUID)
+        .order('created_at', { ascending: false });
+      return { data: data ? withUserLike(data as any[]) : null, error };
+    },
     { enabled: !!userId }
   );
 }
 
 export function useCreateTheory() {
   const queryClient = useQueryClient();
-  return useSupabaseMutation(
-    async (theory: TablesInsert<'theories'>) => supabase.from('theories').insert(theory).select().single(),
+  return useSupabaseMutation<Tables<'theories'>, TablesInsert<'theories'>>(
+    async (theory) => supabase.from('theories').insert(theory).select().single(),
     {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['theories'] });
@@ -815,7 +835,9 @@ export function useFeed(userId: string | null, scope: FeedScope = 'following') {
       });
       if (error) {
         // PGRST202: função com essa assinatura não existe (migration não aplicada)
-        if ((error as { code?: string }).code === 'PGRST202' && !pageParam) {
+        if ((error as { code?: string }).code === 'PGRST202') {
+          // A versão antiga não pagina: a primeira página traz tudo e a lista acaba aí
+          if (pageParam) return [];
           const legacy = await supabase.rpc('get_feed', { p_user_id: userId!, p_limit: 50 });
           if (legacy.error) throw legacy.error;
           return (legacy.data as unknown as FeedItem[]) ?? [];
