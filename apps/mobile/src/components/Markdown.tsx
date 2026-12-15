@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
-import { Linking, Pressable, View } from 'react-native';
+import { Linking, Platform, Pressable, View } from 'react-native';
 import { parseMarkdown, type MdBlock, type MdInline } from '@cinefolify/core/utils';
 import { cn } from '@cinefolify/core/utils';
 import { Text } from '@cinefolify/ui';
@@ -38,6 +38,9 @@ interface Ctx {
 }
 
 const bodyClass = (ctx: Ctx) => (ctx.compact ? 'text-body-sm' : 'text-body-md');
+
+// O Text do @cinefolify/ui escolhe a família pela classe; a mono vai por style
+const MONO = { fontFamily: Platform.select({ ios: 'Menlo', default: 'monospace' }) };
 
 function renderBlock(b: MdBlock, key: number, ctx: Ctx): ReactNode {
   switch (b.type) {
@@ -82,7 +85,9 @@ function renderBlock(b: MdBlock, key: number, ctx: Ctx): ReactNode {
     case 'code':
       return (
         <View key={key} className="rounded-xl bg-bg-subtle px-3 py-2.5">
-          <Text className="font-mono text-body-sm text-fg">{b.text}</Text>
+          <Text className="text-body-sm" style={MONO}>
+            {b.text}
+          </Text>
         </View>
       );
     case 'hr':
@@ -128,7 +133,7 @@ function renderInline(nodes: MdInline[], ctx: Ctx): ReactNode[] {
         );
       case 'code':
         return (
-          <Text key={i} className="rounded bg-bg-subtle font-mono text-body-sm">
+          <Text key={i} className="bg-bg-subtle text-body-sm" style={MONO}>
             {` ${n.text} `}
           </Text>
         );
