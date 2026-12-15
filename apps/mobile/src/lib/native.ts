@@ -67,11 +67,13 @@ export async function pickAvatarImage(): Promise<{ data: ArrayBuffer; contentTyp
   if (result.canceled || !result.assets?.[0]?.base64) return null;
   const asset = result.assets[0];
   const contentType = asset.mimeType && /png|webp|jpe?g/.test(asset.mimeType) ? asset.mimeType : 'image/jpeg';
-  if ((asset.fileSize ?? 0) > 2 * 1024 * 1024) {
-    Alert.alert('Imagem grande demais', 'Escolha uma foto com até 2 MB.');
+  // Mede o que vai subir (já cortado e comprimido), não a foto original
+  const data = base64ToArrayBuffer(asset.base64!);
+  if (data.byteLength > 2 * 1024 * 1024) {
+    Alert.alert('Imagem grande demais', 'Mesmo comprimida, passou de 2 MB. Tente outra foto.');
     return null;
   }
-  return { data: base64ToArrayBuffer(asset.base64!), contentType, uri: asset.uri };
+  return { data, contentType, uri: asset.uri };
 }
 
 // ----------------------------------------------------------------------------

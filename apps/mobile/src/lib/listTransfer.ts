@@ -24,8 +24,8 @@ export function useListTransfer(userId: string | null) {
         toast({ type: 'info', title: 'Sua lista está vazia', description: 'Nada para exportar ainda.' });
         return;
       }
-      const ok = await shareJsonFile(listExportFileName(), buildListExport(entries));
-      if (!ok) toast({ type: 'error', title: 'Não deu para abrir o compartilhar', description: 'Este aparelho não aceita compartilhar arquivos.' });
+      // Se o aparelho não tiver menu de compartilhar, shareJsonFile já avisa
+      await shareJsonFile(listExportFileName(), buildListExport(entries));
     } catch (e) {
       toast({ type: 'error', title: 'Não deu para exportar', description: (e as Error).message });
     } finally {
