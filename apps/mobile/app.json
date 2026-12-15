@@ -43,12 +43,13 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      "expo-font",
       [
-        "expo-font",
+        "expo-image-picker",
         {
-          "fonts": [
-            "./assets/fonts"
-          ]
+          "photosPermission": "O Cinefolify usa suas fotos só quando você escolhe uma para o perfil.",
+          "cameraPermission": false,
+          "microphonePermission": false
         }
       ],
       [
