@@ -208,7 +208,7 @@ export default function TitleDetailScreen() {
               size="lg"
               variant={entry ? 'secondary' : 'primary'}
               onPress={() => ready() && setSheetOpen(true)}
-              icon={<Ionicons name={entry ? STATUS_ICON[entry.status as Status] : 'add'} size={18} color="#1B1B1E" />}
+              icon={<Ionicons name={entry ? STATUS_ICON[entry.status as Status] : 'add'} size={18} color={entry ? colors['secondary-text'] : colors['accent-foreground']} />}
             >
               {entry ? `${STATUS_LABEL[entry.status as Status]} · editar` : 'Pôr na minha lista'}
             </Button>
@@ -331,7 +331,7 @@ function ProgressCard({
           <Text className="text-body-sm font-medium text-success">Série concluída. Que tal escrever uma review?</Text>
         </Pressable>
       ) : next ? (
-        <Button variant="secondary" size="sm" onPress={() => toggle(next.season, [next.episode], true)} icon={<Ionicons name="checkmark" size={16} color={colors['secondary-foreground']} />}>
+        <Button variant="secondary" size="sm" onPress={() => toggle(next.season, [next.episode], true)} icon={<Ionicons name="checkmark" size={16} color={colors['secondary-text']} />}>
           {`Vi o T${next.season}E${next.episode}`}
         </Button>
       ) : null}
