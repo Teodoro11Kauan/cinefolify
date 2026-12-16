@@ -847,7 +847,7 @@ export function useFeed(userId: string | null, scope: FeedScope = 'following') {
       const { data, error } = await supabase.rpc('get_feed', {
         p_user_id: userId!,
         p_limit: FEED_PAGE,
-        p_before: pageParam,
+        p_before: pageParam ?? undefined, // omitido = primeira página
         p_scope: scope,
       });
       if (error) {

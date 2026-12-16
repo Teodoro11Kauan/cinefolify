@@ -273,6 +273,20 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"tmdb_cache": {
+                  Row: {
+                    "body": NonNullable<Json>,"created_at": string,"expires_at": string,"key": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "body": NonNullable<Json>,"created_at"?: string,"expires_at": string,"key": string
+                  }
+                  Update: {
+                    "body"?: NonNullable<Json>,"created_at"?: string,"expires_at"?: string,"key"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"user_titles": {
                   Row: {
                     "created_at": string | null,"finished_at": string | null,"id": string,"is_private": boolean | null,"notes": string | null,"progress": Json | null,"rating_criteria": Json | null,"rating_overall": number | null,"started_at": string | null,"status": Database["public"]['Enums']["user_title_status"],"title_id": number,"updated_at": string | null,"user_id": string
@@ -309,7 +323,7 @@ isOneToOne: false
 { Args: { "criteria": Json }; Returns: number
                            },
 "get_feed":
-{ Args: { "p_before"?: string | null,"p_limit"?: number,"p_scope"?: string,"p_user_id": string }; Returns: Json[]
+{ Args: { "p_before"?: string,"p_limit"?: number,"p_scope"?: string,"p_user_id": string }; Returns: Json[]
                            },
 "get_follow_counts":
 { Args: { "user_uuid": string }; Returns: {
