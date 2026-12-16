@@ -1,6 +1,6 @@
 ---
 tipo: tarefa
-atualizado: 2026-12-06
+atualizado: 2026-12-16
 tags: [cinefolify, todo, backlog, sprint]
 ---
 
@@ -42,82 +42,81 @@ tags: [cinefolify, todo, backlog, sprint]
 
 ---
 
-## Sprint 1 — Core Features (Semana 3-5)
+## Sprint 1 — Core Features (Semana 3-5) ✅ código pronto (2026-12-16)
+
+> Mobile e desktop completos no branch `feat/sprint-1-completo` (PR para `master`).
+> **Depende do Kauan:** aplicar as migrations `20261215120000` e `20261215130000`, publicar as Edge Functions e testar no aparelho. Nada disso foi feito ainda.
 
 ### Autenticação & Onboarding
-- [ ] ⚪ Tela Login/Register (email, senha, validação, "esqueci senha")
-- [ ] ⚪ Google OAuth flow (Expo + Web)
-- [ ] ⚪ Email verification + password reset flow
-- [ ] ⚪ Onboarding: username único, avatar, interesses (gêneros)
-- [ ] ⚪ `useAuth` hook + `AuthProvider` + protected routes
+- [x] 🟢 Login/Cadastro (validação, força da senha, disponibilidade do @, "esqueci a senha")
+- [ ] 🟡 Google OAuth: código pronto (mobile e web); falta ligar o provedor no Supabase. No Tauri empacotado precisa de deep link
+- [x] 🟢 Confirmação de email (reenviar) + redefinir senha (`/auth/reset`)
+- [x] 🟢 Onboarding: username único, avatar, nome, bio, gêneros
+- [x] 🟢 `useAuth` + rotas protegidas (mobile e desktop)
 
 ### TMDB Integration
-- [ ] ⚪ `packages/api/tmdb.ts` — client tipado (busca, detalhes, imagens, temporadas)
-- [ ] ⚪ Edge Function `tmdb-search` (proxy + cache 24h + rate limit)
-- [ ] ⚪ Edge Function `tmdb-sync` (cron diário: populares, airing today, detalhes completos)
-- [ ] ⚪ Hook `useTitleSearch(query)` + `useTitleDetails(id)` + `useTitleSeasons(id)`
-- [ ] ⚪ Image component otimizado (blur placeholder, sizes, priority)
+- [x] 🟢 `packages/api` client tipado (busca, detalhes, temporadas), com proxy opcional
+- [ ] 🟡 Edge Function `tmdb` (proxy + cache em tabela + limite por IP): pronta, falta deploy
+- [ ] 🟡 Edge Function `tmdb-sync` (atualiza títulos com +7 dias): pronta, falta deploy e agendar o cron
+- [x] 🟢 Hooks de busca, detalhes e temporadas
+- [x] 🟢 Pôster/backdrop com cache (expo-image no mobile)
 
 ### Listas do Usuário (UserTitles)
-- [ ] ⚪ Tela "Minhas Listas" (tabs: Assistidos | Assistindo | Interesse)
-- [ ] ⚪ Adicionar título → Modal: status, progresso (season/ep), nota, critérios, notas privadas
-- [x] 🟢 Editar progresso: marcar episódio, temporada inteira e "próximo episódio" (swipe fica para depois)
-- [ ] ⚪ Filtros: gênero, ano, status, nota, "não assistidos"
-- [ ] ⚪ Ordenação: recém adicionado, nota, título, data lançamento, progresso
-- [ ] ⚪ Estatísticas: total, tempo assistido, gêneros favoritos, ano favorito
-- [ ] ⚪ Export/Import listas (JSON)
+- [x] 🟢 Minhas Listas com abas por status e contagens
+- [x] 🟢 Adicionar/editar: status, nota única ou por critérios, notas privadas, remover
+- [x] 🟢 Progresso: episódio, temporada inteira e "próximo episódio"
+- [x] 🟢 Filtros: tipo, gênero, ano, nota mínima, "não assistidos"
+- [x] 🟢 Ordenação: recentes, nota, título, lançamento, progresso
+- [x] 🟢 Estatísticas: total, tempo assistido, gêneros favoritos
+- [x] 🟢 Export/Import JSON (pular ou sobrescrever, com progresso e resumo)
 
 ### Reviews
-- [x] 🟢 Tela de Review (título inteiro OU episódio específico)
-- [ ] ⚪ Editor Markdown completo (toolbar, preview split, auto-save draft)
-- [ ] 🟡 Nota geral (0-10, step 0.5) pronta; critérios pendentes
-- [x] 🟢 Spoiler toggle + Visibilidade (Público/Seguidores/Privado)
-- [ ] ⚪ Preview antes de publicar
-- [ ] 🟡 Editar/Excluir review própria (excluir pronto; editar falta)
-- [ ] ⚪ Like/Unlike + Comment thread
-- [ ] ⚪ Share nativo (Web Share API / React Native Share)
+- [x] 🟢 Review do título inteiro ou de um episódio
+- [x] 🟢 Editor Markdown (barra, prévia, rascunho automático; desktop com preview lado a lado e Ctrl+B/I)
+- [x] 🟢 Nota geral (0–10, passo 0,5) ou por critérios com peso
+- [x] 🟢 Spoiler (review inteira e `||trecho||`) + visibilidade
+- [x] 🟢 Editar/excluir a própria
+- [x] 🟢 Curtir + comentários (dono do conteúdo pode moderar)
+- [x] 🟢 Compartilhar nativo
 
 ### Teorias (Canvas + Markdown)
-- [x] 🟢 Aba "Teorias" na tela do título
-- [ ] ⚪ Lista de teorias do usuário para aquele título
-- [ ] 🟡 Criar teoria: Markdown pronto; Canvas pendente (Tldraw não roda em RN)
-- [ ] ⚪ **Canvas (Tldraw):** notes, arrows, shapes, images, text, zoom/pan, shortcuts
-- [ ] ⚪ Auto-save (debounce 2s) → Supabase
-- [ ] ⚪ Export: PNG, SVG, JSON, Markdown
-- [ ] ⚪ Markdown editor (mesmo componente de review)
-- [ ] ⚪ Visibilidade (Público/Seguidores/Privado)
-- [ ] ⚪ Like/Comment/Share
+- [x] 🟢 Aba "Teorias" no título e no perfil
+- [x] 🟢 Teoria em texto (mobile e desktop)
+- [x] 🟢 **Quadro (tldraw) no desktop**: autosave 2 s, tela cheia, export PNG/SVG/JSON/Markdown. No mobile mostra o texto do quadro
+- [ ] 🟡 Licença do tldraw: sem chave aparece a marca d'água (decisão do Kauan, ADR-019)
+- [x] 🟢 Visibilidade + curtir/comentar/compartilhar
 
 ---
 
 ## Sprint 2 — Social & Feed (Semana 6-8)
 
 ### Perfil & Seguir
-- [ ] ⚪ Perfil público: avatar, cover, bio, stats, tabs (Reviews, Teorias, Listas, Seguidores)
-- [ ] ⚪ Editar perfil (avatar upload → Supabase Storage, cover, bio, links)
-- [ ] ⚪ Seguir/Deixar de seguir (button + count)
-- [ ] ⚪ Lista Seguidores / Seguindo (modal com search)
+- [x] 🟢 Perfil público (`/u/:username`): avatar, bio, contagens, abas Reviews/Teorias/Estante (adiantado na Sprint 1)
+- [x] 🟢 Editar perfil + upload de avatar (bucket `avatars`)
+- [x] 🟢 Seguir/deixar de seguir + listas de seguidores/seguindo
+- [ ] ⚪ Capa e links no perfil
 - [ ] ⚪ Perfil privado (aprovar seguidores)
 
 ### Feed (Home)
-- [ ] ⚪ Feed cronológico: Reviews + Teorias + Activity dos seguidos
-- [ ] ⚪ Filtros: "Todos", "Reviews", "Teorias", "Populares"
-- [ ] ⚪ Cursor pagination (infinite scroll)
-- [ ] ⚪ Pull-to-refresh
-- [ ] ⚪ Empty state: "Siga pessoas para ver conteúdo" + sugestões
-- [ ] ⚪ Realtime: novos posts aparecem sem refresh
+- [x] 🟢 Feed cronológico de reviews + teorias, "Quem eu sigo" / "Todo mundo"
+- [ ] ⚪ Filtros: "Reviews", "Teorias", "Populares"
+- [x] 🟢 Paginação por cursor (scroll infinito)
+- [x] 🟢 Puxar para atualizar
+- [x] 🟢 Estado vazio
+- [ ] ⚪ Sugestões de quem seguir
+- [ ] ⚪ Realtime: novos posts sem atualizar
 
 ### Notificações
-- [ ] ⚪ Bell icon + badge count
-- [ ] ⚪ Lista notificações (Like, Comment, Follow, Mention, Reply)
-- [ ] ⚪ Marcar como lida (individual + todas)
-- [ ] ⚪ Deep link: tap → abre review/teoria/perfil
-- [ ] ⚪ Push notifications (Expo Push + Supabase Edge Function) — *opcional v1.1*
+- [ ] ⚪ Sino + contador
+- [ ] ⚪ Lista (curtida, comentário, seguidor, menção, resposta)
+- [ ] ⚪ Marcar como lida (uma + todas)
+- [ ] ⚪ Deep link: toque abre review/teoria/perfil
+- [ ] ⚪ Push (Expo Push + Edge Function) — *opcional v1.1*
 
 ### Busca Global
-- [ ] ⚪ Busca unificada: Títulos (TMDB) + Usuários + Reviews + Teorias
-- [ ] ⚪ Recent searches + Trending searches
-- [ ] ⚪ Filtros avançados (tipo, gênero, ano, nota)
+- [ ] 🟡 Títulos prontos; falta Usuários + Reviews + Teorias
+- [x] 🟢 Buscas recentes + em alta
+- [ ] ⚪ Filtros avançados na busca (tipo já existe; gênero, ano, nota)
 
 ---
 
@@ -263,5 +262,5 @@ gh secret set SUPABASE_SERVICE_ROLE_KEY --body "eyJ..."
 
 ---
 
-> **Atualizado:** 2026-12-06  
-> **Próxima ação:** Configurar GitHub CLI (`gh auth login`) → Criar repositório → Primeiro commit com estrutura base
+> **Atualizado:** 2026-12-16  
+> **Próxima ação:** aplicar as migrations, publicar as Edge Functions, testar no aparelho e fazer o merge do PR da Sprint 1. Depois: notificações (Sprint 2).

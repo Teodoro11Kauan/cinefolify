@@ -167,15 +167,16 @@ export function ToastContainer({ toasts, onClose, position = 'top-right' }: Toas
   if (typeof window === 'undefined') return null;
 
   return createPortal(
-    <AnimatePresence>
-      <div className={cn('fixed z-[700] flex flex-col gap-2 pointer-events-none', positionStyles[position])}>
+    <div className={cn('fixed z-[700] flex flex-col gap-2 pointer-events-none', positionStyles[position])}>
+      {/* AnimatePresence em volta da lista (não do container fixo), senão a saída não anima */}
+      <AnimatePresence initial={false}>
         {toasts.map((toast) => (
           <div key={toast.id} className="pointer-events-auto w-full max-w-sm">
             <Toast {...toast} onClose={onClose} />
           </div>
         ))}
-      </div>
-    </AnimatePresence>,
+      </AnimatePresence>
+    </div>,
     document.body
   );
 }

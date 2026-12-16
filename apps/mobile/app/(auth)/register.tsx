@@ -1,216 +1,175 @@
-'use client';
-
-import { View, Text, Image, StyleSheet, SafeAreaView, ScrollView, TextInput, TouchableOpacity, Alert } from 'react-native';
-import { useColorScheme } from 'react-native';
-import { useRouter, Href } from 'expo-router';
+import { useRef, useState } from 'react';
+import { Pressable, TextInput, View } from 'react-native';
+import { Link, useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useState } from 'react';
-import { supabase } from '@cinefolify/api/supabase-client';
+import * as Haptics from 'expo-haptics';
+import { GOOGLE_AUTH_ENABLED, useAuth } from '@cinefolify/api/supabase-provider';
+import { authErrorMessage } from '@cinefolify/api/auth-url';
+import { useDebounce, useUsernameAvailability } from '@cinefolify/core/hooks';
+import { emailSchema, passwordSchema, passwordStrength, suggestUsername, usernameSchema, validationError } from '@cinefolify/core/utils';
+import { Button, Input, Text, useThemeColors } from '@cinefolify/ui';
+import { AuthShell, OrDivider, StrengthMeter } from '../../src/components/AuthShell';
 
 export default function RegisterScreen() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
   const router = useRouter();
+  const colors = useThemeColors();
+  const { signUp, signInWithGoogle } = useAuth();
+  const emailRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
+
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
+  const [errors, setErrors] = useState<{ username?: string; email?: string; password?: string; form?: string }>({});
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
 
-  const handleRegister = async () => {
-    if (!username || !email || !password || !confirmPassword) {
-      Alert.alert('Erro', 'Preencha todos os campos');
-      return;
-    }
-    if (username.length < 3) {
-      Alert.alert('Erro', 'Nome de usuário deve ter pelo menos 3 caracteres');
-      return;
-    }
-    if (password !== confirmPassword) {
-      Alert.alert('Erro', 'Senhas não coincidem');
-      return;
-    }
-    if (password.length < 8) {
-      Alert.alert('Erro', 'Senha deve ter pelo menos 8 caracteres');
+  const debounced = useDebounce(username, 450);
+  const availability = useUsernameAvailability(debounced, null);
+  const usernameHint =
+    availability.status === 'checking'
+      ? 'Conferindo…'
+      : availability.status === 'available'
+        ? 'Disponível'
+        : availability.status === 'taken'
+          ? undefined
+          : 'Letras sem acento, números e _. Dá para trocar depois.';
+
+  const submit = async () => {
+    const next = {
+      username:
+        validationError(usernameSchema, username) ??
+        (availability.status === 'taken' ? 'Esse nome de usuário já tem dono.' : undefined),
+      email: validationError(emailSchema, email) ?? undefined,
+      password: validationError(passwordSchema, password) ?? undefined,
+    };
+    setErrors(next);
+    if (next.username || next.email || next.password) {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
       return;
     }
     setLoading(true);
-    // O profile é criado pelo trigger on_auth_user_created a partir desses metadados
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { username, display_name: username } },
-    });
+    const { error, needsConfirmation } = await signUp(email.trim().toLowerCase(), password, username.trim().toLowerCase());
     setLoading(false);
     if (error) {
-      Alert.alert('Erro', error.message);
-    } else if (data.user) {
-      Alert.alert('Sucesso', 'Conta criada! Verifique seu email para confirmar.');
-      router.replace('/(auth)/login' as Href);
+      setErrors({ form: authErrorMessage(error) });
+      return;
     }
+    if (needsConfirmation) setSentTo(email.trim().toLowerCase());
+    // Sem confirmação de email, a sessão já existe e o AuthGate leva ao onboarding
   };
 
-  const handleGoogleLogin = async () => {
-    setLoading(true);
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: 'cinefolify://auth-callback' },
-    });
-    setLoading(false);
-    if (error) Alert.alert('Erro', error.message);
+  const google = async () => {
+    setGoogleLoading(true);
+    const { error } = await signInWithGoogle();
+    setGoogleLoading(false);
+    if (error) setErrors({ form: authErrorMessage(error) });
   };
+
+  if (sentTo) {
+    return (
+      <AuthShell title="Confira seu email." subtitle={`Mandamos um link para ${sentTo}. Toque nele no celular para ativar a conta.`}>
+        <View className="gap-2 rounded-2xl border border-border bg-bg-elevated p-4">
+          <Text className="text-body-sm text-fg-muted">Não chegou em um minuto? Olhe a pasta de spam ou promoções.</Text>
+        </View>
+        <Button variant="outline" size="lg" onPress={() => router.replace('/login' as Href)}>
+          Já confirmei, quero entrar
+        </Button>
+      </AuthShell>
+    );
+  }
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: isDark ? '#1B1B1E' : '#F9FBF2' }]}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <View style={styles.header}>
-          <Image
-            source={isDark ? require('../../assets/brand/logotype-ivory.png') : require('../../assets/brand/logotype-charcoal.png')}
-            style={styles.logo}
-            resizeMode="contain"
-            accessibilityRole="image"
-            accessibilityLabel="Cinefolify"
-          />
-          <Text style={[styles.subtitle, { color: isDark ? '#8A90A0' : '#646B7D' }]}>
-            Crie sua conta
-          </Text>
+    <AuthShell
+      back
+      title="Sua estante de cinema começa aqui."
+      subtitle="Leva menos de um minuto."
+      footer={
+        <View className="flex-row items-center justify-center gap-1">
+          <Text className="text-body-sm text-fg-muted">Já tem conta?</Text>
+          <Link href={'/login' as Href} asChild>
+            <Pressable hitSlop={8} accessibilityRole="link">
+              <Text className="text-body-sm font-semibold text-accent-text">Entrar</Text>
+            </Pressable>
+          </Link>
         </View>
+      }
+    >
+      <Input
+        label="Nome de usuário"
+        value={username}
+        onChangeText={(t) => {
+          setUsername(t.toLowerCase().replace(/\s/g, '_'));
+          if (errors.username) setErrors((e) => ({ ...e, username: undefined }));
+        }}
+        onBlur={() => !username && email && setUsername(suggestUsername(email))}
+        error={errors.username ?? (availability.status === 'taken' ? 'Esse nome de usuário já tem dono.' : undefined)}
+        hint={usernameHint}
+        placeholder="ex.: cinefilo_noturno"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="username-new"
+        maxLength={30}
+        returnKeyType="next"
+        onSubmitEditing={() => emailRef.current?.focus()}
+        leftIcon={<Text className="text-body-md text-fg-subtle">@</Text>}
+      />
+      <Input
+        ref={emailRef}
+        label="Email"
+        value={email}
+        onChangeText={(t) => {
+          setEmail(t);
+          if (errors.email) setErrors((e) => ({ ...e, email: undefined }));
+        }}
+        error={errors.email}
+        placeholder="voce@exemplo.com"
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+        textContentType="emailAddress"
+        returnKeyType="next"
+        onSubmitEditing={() => passwordRef.current?.focus()}
+      />
+      <View className="gap-2">
+        <Input
+          ref={passwordRef}
+          label="Senha"
+          value={password}
+          onChangeText={(t) => {
+            setPassword(t);
+            if (errors.password) setErrors((e) => ({ ...e, password: undefined }));
+          }}
+          error={errors.password}
+          placeholder="Mínimo de 8, com letra e número"
+          secureTextEntry
+          autoComplete="password-new"
+          textContentType="newPassword"
+          returnKeyType="go"
+          onSubmitEditing={submit}
+        />
+        <StrengthMeter score={passwordStrength(password)} />
+      </View>
 
-        <View style={styles.form}>
-          <View style={styles.inputGroup}>
-            <Text style={[styles.label, { color: isDark ? '#EFF1E6' : '#373F51' }]}>Nome de usuário</Text>
-            <TextInput
-              style={[styles.input, { color: isDark ? '#EFF1E6' : '#373F51', backgroundColor: isDark ? '#262A33' : '#FFFFFF' }]}
-              placeholder="@usuario"
-              placeholderTextColor={isDark ? '#8A90A0' : '#646B7D'}
-              value={username}
-              onChangeText={setUsername}
-              autoCapitalize="none"
-              autoComplete="username"
-              maxLength={30}
-            />
-          </View>
-
-          <View style={styles.inputGroup}>
-            <Text style={[styles.label, { color: isDark ? '#EFF1E6' : '#373F51' }]}>Email</Text>
-            <TextInput
-              style={[styles.input, { color: isDark ? '#EFF1E6' : '#373F51', backgroundColor: isDark ? '#262A33' : '#FFFFFF' }]}
-              placeholder="seu@email.com"
-              placeholderTextColor={isDark ? '#8A90A0' : '#646B7D'}
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-            />
-          </View>
-
-          <View style={styles.inputGroup}>
-            <Text style={[styles.label, { color: isDark ? '#EFF1E6' : '#373F51' }]}>Senha</Text>
-            <TextInput
-              style={[styles.input, { color: isDark ? '#EFF1E6' : '#373F51', backgroundColor: isDark ? '#262A33' : '#FFFFFF' }]}
-              placeholder="•••••••• (mín. 8)"
-              placeholderTextColor={isDark ? '#8A90A0' : '#646B7D'}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoComplete="new-password"
-            />
-          </View>
-
-          <View style={styles.inputGroup}>
-            <Text style={[styles.label, { color: isDark ? '#EFF1E6' : '#373F51' }]}>Confirmar senha</Text>
-            <TextInput
-              style={[styles.input, { color: isDark ? '#EFF1E6' : '#373F51', backgroundColor: isDark ? '#262A33' : '#FFFFFF' }]}
-              placeholder="••••••••"
-              placeholderTextColor={isDark ? '#8A90A0' : '#646B7D'}
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              secureTextEntry
-              autoComplete="new-password"
-            />
-          </View>
-
-          <TouchableOpacity
-            style={[styles.button, { backgroundColor: isDark ? '#F4743B' : '#F4743B' }]}
-            onPress={handleRegister}
-            disabled={loading}
-            activeOpacity={0.8}
-          >
-            <Text style={styles.buttonText}>{loading ? 'Criando...' : 'Criar conta'}</Text>
-          </TouchableOpacity>
-
-          <View style={styles.divider}>
-            <View style={[styles.dividerLine, { backgroundColor: isDark ? '#343946' : '#E3E6DA' }]} />
-            <Text style={[styles.dividerText, { color: isDark ? '#8A90A0' : '#646B7D' }]}>ou</Text>
-            <View style={[styles.dividerLine, { backgroundColor: isDark ? '#343946' : '#E3E6DA' }]} />
-          </View>
-
-          <TouchableOpacity
-            style={[styles.buttonOutline, { borderColor: isDark ? '#F4743B' : '#F4743B' }]}
-            onPress={handleGoogleLogin}
-            disabled={loading}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="logo-google" size={24} color={isDark ? '#F4743B' : '#F4743B'} />
-            <Text style={[styles.buttonOutlineText, { color: isDark ? '#F4743B' : '#F4743B' }]}>
-              Continuar com Google
-            </Text>
-          </TouchableOpacity>
+      {errors.form ? (
+        <View className="rounded-xl bg-error-light px-4 py-3" accessibilityLiveRegion="polite">
+          <Text className="text-body-sm">{errors.form}</Text>
         </View>
+      ) : null}
 
-        <View style={styles.footer}>
-          <Text style={[styles.footerText, { color: isDark ? '#8A90A0' : '#646B7D' }]}>
-            Já tem conta?{' '}
-          </Text>
-          <TouchableOpacity onPress={() => router.replace('/(auth)/login' as Href)}>
-            <Text style={[styles.linkText, { color: isDark ? '#F4743B' : '#F4743B' }]}>Entre</Text>
-          </TouchableOpacity>
-        </View>
-      </ScrollView>
-    </SafeAreaView>
+      <Button size="lg" onPress={submit} loading={loading}>
+        Criar conta
+      </Button>
+      {GOOGLE_AUTH_ENABLED && (
+        <>
+          <OrDivider />
+          <Button size="lg" variant="outline" onPress={google} loading={googleLoading} icon={<Ionicons name="logo-google" size={18} color={colors.fg} />}>
+            Continuar com Google
+          </Button>
+        </>
+      )}
+      <Text className="text-center text-caption text-fg-subtle">Ao criar a conta você concorda em ser gentil com quem não viu o final ainda.</Text>
+    </AuthShell>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { flexGrow: 1, padding: 24, justifyContent: 'center', paddingBottom: 40 },
-  header: { alignItems: 'center', marginBottom: 40 },
-  logo: { width: 184, height: 104 }, // proporção do logotipo: 1384x784
-  title: { fontFamily: 'Comfortaa_700Bold', fontSize: 36, letterSpacing: -0.5 },
-  subtitle: { fontFamily: 'Poppins_400Regular', fontSize: 16, marginTop: 8 },
-  form: { width: '100%', gap: 20 },
-  inputGroup: { gap: 8 },
-  label: { fontFamily: 'Poppins_500Medium', fontSize: 14 },
-  input: {
-    fontFamily: 'Poppins_400Regular',
-    fontSize: 16,
-    padding: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#E3E6DA',
-  },
-  button: {
-    paddingVertical: 16,
-    borderRadius: 12,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  buttonText: { fontFamily: 'Poppins_600SemiBold', fontSize: 16, color: '#1B1B1E' },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 8 },
-  dividerLine: { flex: 1, height: 1 },
-  dividerText: { fontFamily: 'Poppins_400Regular', fontSize: 14 },
-  buttonOutline: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-    paddingVertical: 16,
-    borderRadius: 12,
-    borderWidth: 1.5,
-  },
-  buttonOutlineText: { fontFamily: 'Poppins_600SemiBold', fontSize: 16 },
-  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: 24, gap: 4 },
-  footerText: { fontFamily: 'Poppins_400Regular', fontSize: 14 },
-  linkText: { fontFamily: 'Poppins_600SemiBold', fontSize: 14 },
-});

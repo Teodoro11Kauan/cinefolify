@@ -1,102 +1,124 @@
-'use client';
-
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { User, Session, AuthError } from '@supabase/supabase-js';
 import { supabase } from './supabase-client';
+import { authRedirectUrl, signInWithGoogle as platformGoogle } from './auth-platform';
+
+/** Login com Google só aparece com EXPO_PUBLIC_GOOGLE_AUTH=true (provedor ligado no Supabase). */
+export const GOOGLE_AUTH_ENABLED = process.env.EXPO_PUBLIC_GOOGLE_AUTH === 'true';
+
+type Result = { error: AuthError | Error | null };
 
 interface AuthContextType {
   user: User | null;
   session: Session | null;
   loading: boolean;
-  signUp: (email: string, password: string, username: string) => Promise<{ error: AuthError | null }>;
-  signIn: (email: string, password: string) => Promise<{ error: AuthError | null }>;
-  signInWithOAuth: (provider: 'google') => Promise<{ error: AuthError | null }>;
+  /** Evento de recuperação de senha: a tela de nova senha deve abrir. */
+  passwordRecovery: boolean;
+  signUp: (email: string, password: string, username: string) => Promise<Result & { needsConfirmation: boolean }>;
+  signIn: (email: string, password: string) => Promise<Result>;
+  signInWithGoogle: () => Promise<Result & { cancelled?: boolean }>;
   signOut: () => Promise<void>;
-  resetPassword: (email: string) => Promise<{ error: AuthError | null }>;
-  updatePassword: (password: string) => Promise<{ error: AuthError | null }>;
+  resetPassword: (email: string) => Promise<Result>;
+  updatePassword: (password: string) => Promise<Result>;
+  resendConfirmation: (email: string) => Promise<Result>;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export function SupabaseProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
 
   useEffect(() => {
-    // Get initial session
-    supabase.auth.getSession().then(({ data: { session: initialSession } }) => {
-      setSession(initialSession);
-      setUser(initialSession?.user ?? null);
+    let alive = true;
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (alive) setSession(data.session);
+      })
+      .finally(() => {
+        if (alive) setLoading(false);
+      });
+
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      setSession(next);
       setLoading(false);
+      if (event === 'PASSWORD_RECOVERY') setPasswordRecovery(true);
+      if (event === 'SIGNED_OUT') setPasswordRecovery(false);
     });
 
-    // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
-    });
-
-    return () => subscription.unsubscribe();
+    return () => {
+      alive = false;
+      data.subscription.unsubscribe();
+    };
   }, []);
 
-  const signUp = async (email: string, password: string, username: string) => {
+  const signUp = useCallback(async (email: string, password: string, username: string) => {
     // O profile é criado pelo trigger on_auth_user_created a partir desses metadados
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
-      options: { data: { username, display_name: username } },
+      options: {
+        data: { username, display_name: username },
+        emailRedirectTo: authRedirectUrl('auth/callback'),
+      },
     });
-    return { error };
-  };
+    // Com confirmação de email ligada, o signUp não devolve sessão
+    return { error, needsConfirmation: !error && !data.session };
+  }, []);
 
-  const signIn = async (email: string, password: string) => {
+  const signIn = useCallback(async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
     return { error };
-  };
+  }, []);
 
-  const signInWithOAuth = async (provider: 'google') => {
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider,
-      options: { redirectTo: 'cinefolify://auth-callback' },
-    });
-    return { error };
-  };
+  const signInWithGoogle = useCallback(() => platformGoogle(), []);
 
-  const signOut = async () => {
+  const signOut = useCallback(async () => {
     await supabase.auth.signOut();
-  };
+  }, []);
 
-  const resetPassword = async (email: string) => {
+  const resetPassword = useCallback(async (email: string) => {
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: 'cinefolify://reset-password',
+      redirectTo: authRedirectUrl('auth/reset'),
     });
     return { error };
-  };
+  }, []);
 
-  const updatePassword = async (password: string) => {
+  const updatePassword = useCallback(async (password: string) => {
     const { error } = await supabase.auth.updateUser({ password });
+    if (!error) setPasswordRecovery(false);
     return { error };
-  };
+  }, []);
 
-  return (
-    <AuthContext.Provider
-      value={{
-        user,
-        session,
-        loading,
-        signUp,
-        signIn,
-        signInWithOAuth,
-        signOut,
-        resetPassword,
-        updatePassword,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  const resendConfirmation = useCallback(async (email: string) => {
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email,
+      options: { emailRedirectTo: authRedirectUrl('auth/callback') },
+    });
+    return { error };
+  }, []);
+
+  const value = useMemo<AuthContextType>(
+    () => ({
+      user: session?.user ?? null,
+      session,
+      loading,
+      passwordRecovery,
+      signUp,
+      signIn,
+      signInWithGoogle,
+      signOut,
+      resetPassword,
+      updatePassword,
+      resendConfirmation,
+    }),
+    [session, loading, passwordRecovery, signUp, signIn, signInWithGoogle, signOut, resetPassword, updatePassword, resendConfirmation]
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

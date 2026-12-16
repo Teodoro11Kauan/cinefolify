@@ -2,6 +2,10 @@
   "name": "cinefolify",
   "version": "0.0.0",
   "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "description": "Cinefolify — Your cinematic second brain. Track, review, theorize.",
   "repository": {
     "type": "git",
@@ -24,9 +28,9 @@
     "format": "prettier --write \"**/*.{ts,tsx,json,md,css,html}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,json,md,css,html}\"",
     "prepare": "husky install",
-    "db:push": "supabase db push",
+    "db:push": "supabase db push --remote",
     "db:reset": "supabase db reset",
-    "db:types": "supabase gen types typescript --project-id $SUPABASE_PROJECT_ID > packages/core/src/db.types.ts",
+    "db:types": "supabase gen types typescript --remote > packages/core/src/db.types.ts",
     "functions:deploy": "supabase functions deploy",
     "functions:serve": "supabase functions serve",
     "storybook": "pnpm --filter @cinefolify/ui storybook",
@@ -41,7 +45,8 @@
     "husky": "^9.0.11",
     "prettier": "^3.2.5",
     "supabase": "^1.145.0",
-    "typescript": "^5.3.3"
+    "typescript": "^5.3.3",
+    "vitest": "^2.1.9"
   },
   "engines": {
     "node": ">=20.0.0",

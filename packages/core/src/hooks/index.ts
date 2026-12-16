@@ -1,10 +1,16 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { useQuery, useMutation, useQueryClient, UseQueryOptions, UseMutationOptions } from '@tanstack/react-query';
+import { useState, useEffect, useCallback } from 'react';
+import { useQuery, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@cinefolify/api/supabase-client';
 import { tmdb } from '@cinefolify/api/tmdb-client';
 import type { Json, Tables, TablesInsert, TablesUpdate } from '@cinefolify/core/db.types';
 import { countWatched, parseProgress, setEpisodes } from '@cinefolify/core/utils';
-import type { TMDBMedia, TMDBMovieDetails, TMDBTVDetails, TMDBSeasonDetails, TMDBEpisodeDetails } from '@cinefolify/api/tmdb-client';
+import type { TMDBMovieDetails, TMDBTVDetails, TMDBSeasonDetails, TMDBEpisodeDetails } from '@cinefolify/api/tmdb-client';
+import { NIL_UUID, useSupabaseMutation, useSupabaseQuery, withUserLike } from './base';
+import { tmdbToTitleRow } from './titles';
+import { useToggleLike } from './social';
+
+export { useSupabaseQuery, useSupabaseMutation, NIL_UUID, withUserLike } from './base';
+export { tmdbToTitleRow } from './titles';
 
 // ============================================================================
 // Auth Hooks
@@ -57,44 +63,6 @@ function useAuth() {
 }
 
 // ============================================================================
-// Generic Supabase Query Hooks
-// ============================================================================
-
-// Recebe `unknown` e faz cast para T (vários selects usam embeds/aliases que
-// o tipo gerado não descreve bem).
-type SupabaseResult = PromiseLike<{ data: unknown; error: any }>;
-
-export function useSupabaseQuery<T>(
-  key: readonly unknown[],
-  queryFn: () => SupabaseResult,
-  options?: Omit<UseQueryOptions<T, Error>, 'queryKey' | 'queryFn'>
-) {
-  return useQuery({
-    queryKey: key,
-    queryFn: async () => {
-      const { data, error } = await queryFn();
-      if (error) throw error;
-      return data as T;
-    },
-    ...options,
-  });
-}
-
-export function useSupabaseMutation<T, TVariables, TContext = unknown>(
-  mutationFn: (vars: TVariables) => SupabaseResult,
-  options?: Omit<UseMutationOptions<T, Error, TVariables, TContext>, 'mutationFn'>
-) {
-  return useMutation<T, Error, TVariables, TContext>({
-    mutationFn: async (vars: TVariables) => {
-      const { data, error } = await mutationFn(vars);
-      if (error) throw error;
-      return data as T;
-    },
-    ...options,
-  });
-}
-
-// ============================================================================
 // Title Hooks
 // ============================================================================
 
@@ -107,41 +75,6 @@ export function getTitleName(t: { title?: string | null; name?: string | null } 
 }
 
 const TITLE_CACHE_MAX_AGE_MS = 1000 * 60 * 60 * 24 * 7; // 7 dias
-
-/** Converte detalhes do TMDB no formato da tabela `titles`. */
-export function tmdbToTitleRow(
-  type: 'movie' | 'tv',
-  d: TMDBMovieDetails | TMDBTVDetails
-): Omit<TitleRow, 'id' | 'updated_at'> {
-  const movie = type === 'movie' ? (d as TMDBMovieDetails) : null;
-  const tv = type === 'tv' ? (d as TMDBTVDetails) : null;
-  return {
-    tmdb_id: d.id,
-    type,
-    title: movie?.title ?? tv?.name ?? '',
-    original_title: (d as any).original_title ?? (d as any).original_name ?? null,
-    overview: d.overview || null,
-    poster_path: d.poster_path ?? null,
-    backdrop_path: d.backdrop_path ?? null,
-    genres: (d.genres ?? []) as any,
-    release_date: movie?.release_date || null,
-    first_air_date: tv?.first_air_date || null,
-    last_air_date: (tv as any)?.last_air_date || null,
-    vote_average: d.vote_average ?? null,
-    vote_count: d.vote_count ?? null,
-    popularity: d.popularity != null ? Math.min(d.popularity, 9999.99) : null, // coluna NUMERIC(6,2)
-    status: d.status ?? null,
-    number_of_seasons: tv?.number_of_seasons ?? null,
-    number_of_episodes: tv?.number_of_episodes ?? null,
-    episode_run_time: tv?.episode_run_time ?? null,
-    networks: (tv?.networks ?? []) as any,
-    production_countries: (d.production_countries ?? []) as any,
-    spoken_languages: (d.spoken_languages ?? []) as any,
-    origin_country: d.origin_country ?? null,
-    external_ids: (movie?.imdb_id ? { imdb_id: movie.imdb_id } : {}) as any,
-    seasons: (tv?.seasons ?? []) as any,
-  };
-}
 
 /** Título vindo do TMDB que ainda não foi gravado: `id` (interno) é null. */
 export type ResolvedTitle = Omit<TitleRow, 'id'> & { id: number | null };
@@ -182,19 +115,23 @@ export function useTitle(type: 'movie' | 'tv' | null, tmdbId: number | null) {
   });
 }
 
+/** Busca no cache local de títulos (o que já passou pelo app). A busca principal é no TMDB. */
 export function useTitleSearch(query: string) {
-  return useSupabaseQuery<any[]>(
-    ['titles', 'search', query],
+  const q = query.trim();
+  return useSupabaseQuery<TitleRow[]>(
+    ['titles', 'search', q],
     async () => {
+      // % e _ são curingas do ILIKE: escapa o que a pessoa digitou
+      const pattern = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
       const { data, error } = await supabase
         .from('titles')
         .select('*')
-        .or(`title.ilike.%${query}%,name.ilike.%${query}%`)
-        .order('popularity', { ascending: false })
+        .ilike('title', pattern)
+        .order('popularity', { ascending: false, nullsFirst: false })
         .limit(20);
       return { data, error };
     },
-    { enabled: query.length >= 2, staleTime: 1000 * 60 * 5 }
+    { enabled: q.length >= 2, staleTime: 1000 * 60 * 5 }
   );
 }
 
@@ -239,7 +176,8 @@ export function useTMDBSeasonDetails(tvId: number | null, seasonNumber: number |
   return useQuery<TMDBSeasonDetails>({
     queryKey: ['tmdb', 'season', tvId, seasonNumber],
     queryFn: () => tmdb.getSeasonDetails(tvId!, seasonNumber!),
-    enabled: !!tvId && !!seasonNumber,
+    // Temporada 0 (especiais) é válida: não usar !!seasonNumber
+    enabled: !!tvId && seasonNumber != null,
     staleTime: 1000 * 60 * 60, // 1 hour
   });
 }
@@ -263,8 +201,13 @@ export type UserProfile = Tables<'profiles'>;
 export type ProfileSummary = Pick<UserProfile, 'id' | 'username' | 'display_name' | 'avatar_url'>;
 type TitleSummary = Pick<TitleRow, 'id' | 'tmdb_id' | 'title' | 'poster_path' | 'type'>;
 
-export type UserReview = Tables<'reviews'> & { titles: TitleSummary | null };
-export type UserTheory = Tables<'theories'> & { titles: TitleSummary | null };
+export type UserReview = Tables<'reviews'> & { titles: TitleSummary | null; user_like?: boolean };
+/** Sem canvas_json na listagem do perfil (opcional aqui para compatibilidade). */
+export type UserTheory = Omit<Tables<'theories'>, 'canvas_json'> & {
+  canvas_json?: Json | null;
+  titles: TitleSummary | null;
+  user_like?: boolean;
+};
 
 export type FollowerUser = ProfileSummary;
 export type FollowData = Tables<'follows'> & {
@@ -322,22 +265,27 @@ export function useUpdateProfile() {
   );
 }
 
+/**
+ * Sobe a foto de perfil para o bucket `avatars` em `<userId>/avatar-<ts>.<ext>`
+ * (a policy exige a pasta com o id) e grava a URL pública no profile.
+ * `file`: Blob (web) ou ArrayBuffer (no RN, decodificado do base64 do image picker).
+ */
 export function useUploadAvatar() {
   const queryClient = useQueryClient();
-  return useSupabaseMutation<UserProfile, { userId: string; file: Blob; fileName: string }>(
-    async (input) => {
-      const { userId, file, fileName } = input;
-      const filePath = `avatars/${userId}/${fileName}`;
+  return useSupabaseMutation<UserProfile, { userId: string; file: Blob | ArrayBuffer; contentType?: string }>(
+    async ({ userId, file, contentType = 'image/jpeg' }) => {
+      const ext = contentType.includes('png') ? 'png' : contentType.includes('webp') ? 'webp' : 'jpg';
+      // Nome novo a cada upload: evita a foto antiga presa no cache das imagens
+      const filePath = `${userId}/avatar-${Date.now()}.${ext}`;
 
       const { error: uploadError } = await supabase.storage
         .from('avatars')
-        .upload(filePath, file, { upsert: true });
-
+        .upload(filePath, file, { upsert: true, contentType, cacheControl: '31536000' });
       if (uploadError) throw uploadError;
 
-      const { data: { publicUrl } } = supabase.storage
-        .from('avatars')
-        .getPublicUrl(filePath);
+      const {
+        data: { publicUrl },
+      } = supabase.storage.from('avatars').getPublicUrl(filePath);
 
       const { data, error } = await supabase
         .from('profiles')
@@ -352,6 +300,7 @@ export function useUploadAvatar() {
       onSuccess: (data) => {
         queryClient.setQueryData(['profile', data.id], data);
         queryClient.invalidateQueries({ queryKey: ['profile'] });
+        queryClient.invalidateQueries({ queryKey: ['feed'] });
       },
     }
   );
@@ -458,9 +407,25 @@ export function useSetEpisodesWatched() {
   return useSupabaseMutation<UserTitleRow, Vars, Ctx>(
     async ({ userId, titleId, season, episodes, watched, totalEpisodes }) => {
       const key = ['user-title', userId, titleId] as const;
-      // Usa o valor otimista do cache (já com a marcação) como base
-      const current = queryClient.getQueryData<UserTitleRow | null>(key);
-      const progress = current ? parseProgress(current.progress) : setEpisodes(parseProgress(null), season, episodes, watched);
+      // Usa o valor otimista do cache (já com a marcação) como base.
+      // Cache vazio (undefined) não quer dizer "sem progresso": busca a linha
+      // no banco, senão o upsert apagaria o progresso salvo.
+      let current = queryClient.getQueryData<UserTitleRow | null>(key);
+      let optimisticApplied = current !== undefined && current !== null;
+      if (current === undefined) {
+        const { data, error } = await supabase
+          .from('user_titles')
+          .select('*')
+          .eq('user_id', userId)
+          .eq('title_id', titleId)
+          .maybeSingle();
+        if (error) throw error;
+        current = data;
+        optimisticApplied = false;
+      }
+      const progress = optimisticApplied
+        ? parseProgress(current!.progress)
+        : setEpisodes(parseProgress(current?.progress ?? null), season, episodes, watched);
       const total = countWatched(progress);
       const done = !!totalEpisodes && total >= totalEpisodes;
       const status: UserTitleRow['status'] = done ? 'watched' : 'watching';
@@ -526,6 +491,8 @@ export function useDeleteUserTitle() {
     {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['user-titles'] });
+        // A tela do título lê a entrada individual: sem isso ela continua "na lista"
+        queryClient.invalidateQueries({ queryKey: ['user-title'] });
       },
     }
   );
@@ -549,8 +516,9 @@ export function useReviews(
   return useSupabaseQuery<ReviewWithUser[]>(
     ['reviews', titleId, options?.season, options?.episode, currentUserId],
     async () => {
+      // Sem filtro de visibilidade: o RLS já devolve públicas + "seguidores"
+      // de quem eu sigo + as minhas (inclusive privadas).
       // Embed de likes filtrado pelo usuário atual: vem [] ou [{id}].
-      // UUID nulo garante lista vazia quando ninguém está logado.
       let query = supabase
         .from('reviews')
         .select(`
@@ -559,43 +527,44 @@ export function useReviews(
           my_likes:likes!review_id (id)
         `)
         .eq('title_id', titleId!)
-        .eq('visibility', 'public')
-        .eq('my_likes.user_id', currentUserId ?? '00000000-0000-0000-0000-000000000000')
+        .eq('my_likes.user_id', currentUserId ?? NIL_UUID)
         .order('created_at', { ascending: false });
 
       if (options?.season) query = query.eq('season_number', options.season);
       if (options?.episode) query = query.eq('episode_number', options.episode);
 
       const { data, error } = await query;
-      const rows = (data as any[] | null)?.map(({ my_likes, ...r }) => ({
-        ...r,
-        user_like: Array.isArray(my_likes) && my_likes.length > 0,
-      }));
-      return { data: rows ?? null, error };
+      return { data: data ? withUserLike(data as any[]) : null, error };
     },
     { enabled: !!titleId }
   );
 }
 
-export function useUserReviews(userId: string | null) {
+/** Reviews de uma pessoa (perfil). `currentUserId` marca as que eu curti. */
+export function useUserReviews(userId: string | null, currentUserId?: string | null) {
   return useSupabaseQuery<UserReview[]>(
-    ['reviews', 'user', userId],
-    () => supabase
-      .from('reviews')
-      .select(`
-        *,
-        titles (id, tmdb_id, title, poster_path, type)
-      `)
-      .eq('user_id', userId!)
-      .order('created_at', { ascending: false }),
+    ['reviews', 'user', userId, currentUserId ?? null],
+    async () => {
+      const { data, error } = await supabase
+        .from('reviews')
+        .select(`
+          *,
+          titles (id, tmdb_id, title, poster_path, type),
+          my_likes:likes!review_id (id)
+        `)
+        .eq('user_id', userId!)
+        .eq('my_likes.user_id', currentUserId ?? NIL_UUID)
+        .order('created_at', { ascending: false });
+      return { data: data ? withUserLike(data as any[]) : null, error };
+    },
     { enabled: !!userId }
   );
 }
 
 export function useCreateReview() {
   const queryClient = useQueryClient();
-  return useSupabaseMutation(
-    async (review: TablesInsert<'reviews'>) => supabase.from('reviews').insert(review).select().single(),
+  return useSupabaseMutation<Tables<'reviews'>, TablesInsert<'reviews'>>(
+    async (review) => supabase.from('reviews').insert(review).select().single(),
     {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['reviews'] });
@@ -619,94 +588,79 @@ export function useDeleteReview() {
   );
 }
 
-type ReviewsSnapshot = [readonly unknown[], unknown][];
-
+/** Curtir/descurtir review. Atalho para useToggleLike com target 'review'. */
 export function useLikeReview() {
-  const queryClient = useQueryClient();
-  return useSupabaseMutation<unknown, { reviewId: string; userId: string }, { snapshot: ReviewsSnapshot }>(
-    async ({ reviewId, userId }) => {
-      const { data: existing } = await supabase
-        .from('likes')
-        .select('id')
-        .eq('review_id', reviewId)
-        .eq('user_id', userId)
-        .maybeSingle();
-
-      if (existing) {
-        return supabase.from('likes').delete().eq('id', existing.id);
-      }
-      return supabase.from('likes').insert({ review_id: reviewId, user_id: userId });
-    },
-    {
-      onMutate: async ({ reviewId }) => {
-        await queryClient.cancelQueries({ queryKey: ['reviews'] });
-        const snapshot = queryClient.getQueriesData({ queryKey: ['reviews'] }) as ReviewsSnapshot;
-        queryClient.setQueriesData({ queryKey: ['reviews'] }, (old: unknown) => {
-          if (!Array.isArray(old)) return old;
-          return old.map((review: any) => {
-            if (review.id !== reviewId) return review;
-            const liked = !!review.user_like;
-            const count = review.likes_count ?? 0;
-            return { ...review, user_like: !liked, likes_count: liked ? Math.max(0, count - 1) : count + 1 };
-          });
-        });
-        return { snapshot };
-      },
-      onError: (_err, _vars, context) => {
-        context?.snapshot.forEach(([key, data]) => queryClient.setQueryData(key, data));
-      },
-      onSettled: () => {
-        queryClient.invalidateQueries({ queryKey: ['reviews'] });
-        queryClient.invalidateQueries({ queryKey: ['feed'] });
-      },
-    }
-  );
+  const toggle = useToggleLike();
+  return {
+    ...toggle,
+    mutate: ({ reviewId, userId }: { reviewId: string; userId: string }) =>
+      toggle.mutate({ target: 'review', id: reviewId, userId }),
+  };
 }
 
 // ============================================================================
 // Theory Hooks
 // ============================================================================
 
-export type TheoryWithUser = Tables<'theories'> & { user: ProfileSummary | null };
+export type TheoryWithUser = Omit<Tables<'theories'>, 'canvas_json'> & {
+  canvas_json?: Json | null;
+  user: ProfileSummary | null;
+  /** true se o usuário logado curtiu */
+  user_like: boolean;
+};
 
-export function useTheories(titleId: number | null) {
+/**
+ * Teorias de um título. O RLS decide o que aparece (públicas, "seguidores"
+ * de quem eu sigo e as minhas). O canvas fica de fora: é pesado e a lista
+ * não desenha; a tela da teoria busca com useTheory.
+ */
+export function useTheories(titleId: number | null, currentUserId?: string | null) {
   return useSupabaseQuery<TheoryWithUser[]>(
-    ['theories', titleId],
+    ['theories', titleId, currentUserId ?? null],
     async () => {
       const { data, error } = await supabase
         .from('theories')
         .select(`
-          *,
-          user:profiles!user_id (id, username, display_name, avatar_url)
+          id, user_id, title_id, name, type, markdown_content, visibility, likes_count, comments_count,
+          created_at, updated_at, edited_at,
+          user:profiles!user_id (id, username, display_name, avatar_url),
+          my_likes:likes!theory_id (id)
         `)
         .eq('title_id', titleId!)
-        .eq('is_private', false)
+        .eq('my_likes.user_id', currentUserId ?? NIL_UUID)
         .order('created_at', { ascending: false });
-      return { data, error };
+      return { data: data ? withUserLike(data as any[]) : null, error };
     },
     { enabled: !!titleId }
   );
 }
 
-export function useUserTheories(userId: string | null) {
+/** Teorias de uma pessoa (perfil), sem o canvas (pesado; a tela da teoria busca). */
+export function useUserTheories(userId: string | null, currentUserId?: string | null) {
   return useSupabaseQuery<UserTheory[]>(
-    ['theories', 'user', userId],
-    () => supabase
-      .from('theories')
-      .select(`
-        *,
-        titles (id, tmdb_id, title, poster_path, type)
-      `)
-      .eq('user_id', userId!)
-      .order('created_at', { ascending: false }),
+    ['theories', 'user', userId, currentUserId ?? null],
+    async () => {
+      const { data, error } = await supabase
+        .from('theories')
+        .select(`
+          id, user_id, title_id, name, type, markdown_content, visibility, likes_count, comments_count,
+          created_at, updated_at, edited_at,
+          titles (id, tmdb_id, title, poster_path, type),
+          my_likes:likes!theory_id (id)
+        `)
+        .eq('user_id', userId!)
+        .eq('my_likes.user_id', currentUserId ?? NIL_UUID)
+        .order('created_at', { ascending: false });
+      return { data: data ? withUserLike(data as any[]) : null, error };
+    },
     { enabled: !!userId }
   );
 }
 
 export function useCreateTheory() {
   const queryClient = useQueryClient();
-  return useSupabaseMutation(
-    async (theory: TablesInsert<'theories'>) => supabase.from('theories').insert(theory).select().single(),
+  return useSupabaseMutation<Tables<'theories'>, TablesInsert<'theories'>>(
+    async (theory) => supabase.from('theories').insert(theory).select().single(),
     {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['theories'] });
@@ -716,15 +670,17 @@ export function useCreateTheory() {
   );
 }
 
+/** Grava o canvas sem invalidar listas (o auto-save roda a cada 2 s de pausa). */
 export function useUpdateTheoryCanvas() {
   const queryClient = useQueryClient();
-  return useSupabaseMutation(
-    async ({ id, canvas_json }: { id: string; canvas_json: any }) => {
-      return supabase.from('theories').update({ canvas_json }).eq('id', id);
-    },
+  return useSupabaseMutation<{ id: string; updated_at: string | null }, { id: string; canvas_json: Json }>(
+    async ({ id, canvas_json }) =>
+      supabase.from('theories').update({ canvas_json }).eq('id', id).select('id, updated_at').single(),
     {
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: ['theories'] });
+      onSuccess: (row, { canvas_json }) => {
+        queryClient.setQueriesData({ queryKey: ['theory', row.id] }, (old: any) =>
+          old ? { ...old, canvas_json, updated_at: row.updated_at } : old
+        );
       },
     }
   );
@@ -774,6 +730,8 @@ export function useToggleFollow() {
         queryClient.invalidateQueries({ queryKey: ['followers'] });
         queryClient.invalidateQueries({ queryKey: ['following'] });
         queryClient.invalidateQueries({ queryKey: ['follow'] });
+        queryClient.invalidateQueries({ queryKey: ['follow-counts'] });
+        queryClient.invalidateQueries({ queryKey: ['feed'] });
       },
     }
   );
@@ -832,51 +790,113 @@ export function useMarkNotificationsRead() {
 // Rating Criteria Hooks
 // ============================================================================
 
+export type RatingCriterionRow = Tables<'rating_criteria'>;
+
+/** Critérios globais (user_id null) + os da pessoa. O RLS já limita aos dois grupos. */
 export function useRatingCriteria(userId: string | null) {
-  return useSupabaseQuery(
+  return useSupabaseQuery<RatingCriterionRow[]>(
     ['rating-criteria', userId],
-    () => supabase
-      .from('rating_criteria')
-      .select('*')
-      .or(`user_id.is.null,user_id.eq.${userId}`)
-      .order('sort_order', { ascending: true }),
-    { enabled: true }
+    () => {
+      let q = supabase.from('rating_criteria').select('*');
+      q = userId ? q.or(`user_id.is.null,user_id.eq.${userId}`) : q.is('user_id', null);
+      return q.order('sort_order', { ascending: true, nullsFirst: false }).order('name');
+    },
+    { staleTime: 1000 * 60 * 30 }
   );
 }
 
 export type FeedItem = {
   id: string;
   type: 'review' | 'theory';
-  created_at: string | null;
+  created_at: string;
   user_id: string;
   title_id: number;
   content: string | null;
   markdown_content: string | null;
-  canvas_json: unknown;
   theory_type: 'canvas' | 'markdown' | null;
   name: string | null;
   rating_overall: number | null;
   rating_criteria: any;
   spoilers: boolean | null;
+  visibility: 'public' | 'followers' | 'private' | null;
+  season_number: number | null;
+  episode_number: number | null;
   likes_count: number;
   comments_count: number;
   user_like: boolean;
   user: ProfileSummary | null;
-  titles: TitleSummary | null;
+  titles: (TitleSummary & { backdrop_path?: string | null }) | null;
 };
 
-export function useFeed(userId: string | null) {
-  return useSupabaseQuery<FeedItem[]>(
-    ['feed', userId],
-    () => supabase.rpc('get_feed', { p_user_id: userId!, p_limit: 50 }),
-    { enabled: !!userId, refetchInterval: 30000 }
-  );
+export type FeedScope = 'following' | 'everyone';
+
+const FEED_PAGE = 20;
+
+/**
+ * Feed paginado por cursor (created_at do último item). `following` = quem
+ * eu sigo + eu; `everyone` = tudo que é público.
+ * Antes da migration 20261215120000 o RPC só aceita (p_user_id, p_limit):
+ * nesse caso cai para a versão antiga, sem paginação.
+ */
+export function useFeed(userId: string | null, scope: FeedScope = 'following') {
+  return useInfiniteQuery<FeedItem[], Error, { pages: FeedItem[][]; pageParams: (string | null)[] }, readonly unknown[], string | null>({
+    queryKey: ['feed', userId, scope],
+    enabled: !!userId,
+    initialPageParam: null,
+    queryFn: async ({ pageParam }) => {
+      const { data, error } = await supabase.rpc('get_feed', {
+        p_user_id: userId!,
+        p_limit: FEED_PAGE,
+        p_before: pageParam ?? undefined, // omitido = primeira página
+        p_scope: scope,
+      });
+      if (error) {
+        // PGRST202: função com essa assinatura não existe (migration não aplicada)
+        if ((error as { code?: string }).code === 'PGRST202') {
+          // A versão antiga não pagina: a primeira página traz tudo e a lista acaba aí
+          if (pageParam) return [];
+          const legacy = await supabase.rpc('get_feed', { p_user_id: userId!, p_limit: 50 });
+          if (legacy.error) throw legacy.error;
+          return (legacy.data as unknown as FeedItem[]) ?? [];
+        }
+        throw error;
+      }
+      return (data as unknown as FeedItem[]) ?? [];
+    },
+    getNextPageParam: (last) => (last.length >= FEED_PAGE ? last[last.length - 1]?.created_at ?? null : null),
+    staleTime: 1000 * 30,
+  });
 }
 
 export function useCreateRatingCriterion() {
   const queryClient = useQueryClient();
-  return useSupabaseMutation(
-    async (criterion: any) => supabase.from('rating_criteria').insert(criterion).select().single(),
+  return useSupabaseMutation<RatingCriterionRow, TablesInsert<'rating_criteria'>>(
+    async (criterion) => supabase.from('rating_criteria').insert(criterion).select().single(),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['rating-criteria'] });
+      },
+    }
+  );
+}
+
+export function useUpdateRatingCriterion() {
+  const queryClient = useQueryClient();
+  return useSupabaseMutation<RatingCriterionRow, { id: string } & TablesUpdate<'rating_criteria'>>(
+    async ({ id, ...patch }) => supabase.from('rating_criteria').update(patch).eq('id', id).select().single(),
+    {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['rating-criteria'] });
+      },
+    }
+  );
+}
+
+export function useDeleteRatingCriterion() {
+  const queryClient = useQueryClient();
+  return useSupabaseMutation<null, string>(
+    // RLS: só apaga critério próprio (os globais não têm dono)
+    async (id) => supabase.from('rating_criteria').delete().eq('id', id),
     {
       onSuccess: () => {
         queryClient.invalidateQueries({ queryKey: ['rating-criteria'] });
@@ -1055,6 +1075,13 @@ export function useTMDBTVGenres() {
     staleTime: 1000 * 60 * 60 * 24,
   });
 }
+
+// Hooks por área (arquivos separados; tipos compartilhados continuam aqui)
+export * from './social';
+export * from './content';
+export * from './account';
+export * from './lists';
+export * from './storage';
 
 // Re-export TMDB types and helpers
 export { tmdb } from '@cinefolify/api/tmdb-client';

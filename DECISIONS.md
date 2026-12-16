@@ -1,6 +1,6 @@
 ---
 tipo: documento
-atualizado: 2026-12-06
+atualizado: 2026-12-15
 tags: [cinefolify, adr, decisoes, arquitetura]
 ---
 
@@ -235,7 +235,7 @@ App desktop instalável (Windows/macOS/Linux) a partir do codebase Web/Expo.
 ## ADR-008: Tipografia — Syne (Display) + DM Sans (Corpo)
 
 **Data:** 2026-12-06  
-**Status:** Aceito
+**Status:** ⛔ Substituída pela ADR-016 (identidade da marca)
 
 ### Contexto
 Regra anti-"cara de IA": proibido Inter/SF Pro/Plus Jakarta Sans como única fonte.
@@ -267,7 +267,7 @@ Todas via `@fontsource-variable` (self-hosted, preload).
 ## ADR-009: Paleta Orgânica / Alta Moda
 
 **Data:** 2026-12-06  
-**Status:** Aceito
+**Status:** ⛔ Substituída pela ADR-016 (identidade da marca)
 
 ### Contexto
 Proibido: `#000000` + `#0b0b0f` + neon purple/blue (SaaS clichê).
@@ -402,7 +402,7 @@ MVP inclui: `follows` table, feed cronológico (UNION reviews + theories + activ
 ## ADR-013: Export/Import JSON + Markdown (GDPR/LGPD Ready)
 
 **Data:** 2026-12-06  
-**Status:** Aceito
+**Status:** 🟡 Parcial: a Sprint 1 entregou só a lista, no cliente (ADR-023). O ZIP completo continua planejado
 
 ### Contexto
 Dados do usuário devem ser exportáveis. Edge Function `export-user-data`.
@@ -438,7 +438,7 @@ Import: Edge Function valida + insere (upsert por ID).
 ## ADR-014: CI/CD com GitHub Actions + Netlify (Web) + GitHub Releases (Desktop)
 
 **Data:** 2026-12-06  
-**Status:** Aceito
+**Status:** 🟡 Revista na ADR-024 (o pipeline original nunca rodou)
 
 ### Decisão
 - **Web/PWA:** Netlify (preview de PRs, deploy produção)
@@ -470,6 +470,125 @@ Kauan escolheu a **opção 2**. `titles.id` virou id interno (sequence a partir 
 
 ---
 
+## ADR-016: Identidade da marca (fontes e paleta)
+
+**Data:** 2026-12-15 · **Status:** ✅ Aceito (substitui 008 e 009)
+
+### Decisão
+- **Títulos:** Comfortaa 700. **Corpo e interface:** Poppins (400/500/600/700). Nunca uma fonte só.
+- **Paleta:** Atomic Tangerine `#F4743B`, Ivory `#F9FBF2`, Pacific Blue `#58A4B0`, Charcoal Blue `#373F51`, Carbon `#1B1B1E`.
+- **Laranja só como preenchimento.** Texto sobre laranja é Carbon (6:1). Laranja em texto/link sobre fundo claro usa `#CA460B` (4.6:1, token `accent-text`).
+- Tokens em `packages/ui/src/tokens` (claro e escuro), usados pelo NativeWind (mobile) e pelo Tailwind (desktop).
+
+### Consequências
+- ✅ Visual próprio, alinhado ao mascote e ao logotipo
+- ⚠️ No nativo, o `Text` do `@cinefolify/ui` define a família pela classe de peso (`font-semibold` etc.). Classes como `font-body-semibold` não funcionam lá.
+
+---
+
+## ADR-017: Arquivos por plataforma com a condição `react-native`
+
+**Data:** 2026-12-15 · **Status:** ✅ Aceito
+
+### Contexto
+O cliente do Supabase e o login precisam de código diferente no app (AsyncStorage, deep link, navegador do sistema para o Google) e no desktop/web (localStorage, `window.location`).
+
+### Decisão
+`packages/api` e `packages/ui` exportam pares de arquivos via `exports` do package.json: `{ "react-native": "./x.native.ts", "default": "./x.ts" }`. O Metro (mobile) escolhe o nativo; o Vite (desktop) o padrão. Os dois lados têm a mesma assinatura.
+
+### Consequências
+- ✅ Telas e hooks iguais nos dois apps, sem `Platform.OS` espalhado
+- ⚠️ Mudou um lado, muda o outro (a assinatura é o contrato)
+
+---
+
+## ADR-018: Markdown próprio (árvore, não HTML)
+
+**Data:** 2026-12-15 · **Status:** ✅ Aceito
+
+### Contexto
+Reviews e teorias são em markdown e aparecem no app (React Native) e no desktop. `react-markdown` não roda no RN e bibliotecas que geram HTML abrem espaço para XSS.
+
+### Decisão
+Parser pequeno em `packages/core/src/utils/markdown.ts` que gera uma árvore (`MdBlock`/`MdInline`). Cada plataforma desenha com os próprios componentes. Subconjunto: títulos 1–3, negrito, itálico, riscado, código, citação, listas, linha, links (só http/https/mailto) e `||spoiler||`, que fica escondido até um toque.
+
+### Consequências
+- ✅ Mesmo resultado nos dois apps, sem `innerHTML`, coberto por testes
+- ⚠️ Não é CommonMark completo (tabelas, imagens e HTML ficam de fora de propósito)
+
+---
+
+## ADR-019: tldraw 3.15.6 no desktop
+
+**Data:** 2026-12-15 · **Status:** 🟡 Aceito, licença pendente com o Kauan
+
+### Contexto
+O tldraw 3.x e o 5.x usam a "tldraw license". Sem chave, a 3.x mostra a marca d'água "made with tldraw" (e faz uma chamada de rastreio em produção); a 5.x trata produção sem licença de forma mais restrita.
+
+### Decisão
+Usar a **3.15.6** (aceita React 18.2 ou 19), carregada sob demanda só na tela da teoria em quadro.
+
+### Pendente
+Decidir entre manter a marca d'água (uso pessoal/gratuito), pedir a licença de hobby ou comprar a comercial antes de publicar.
+
+---
+
+## ADR-020: Quadro (canvas) só no desktop
+
+**Data:** 2026-12-15 · **Status:** ✅ Aceito
+
+### Decisão
+O tldraw não roda no React Native. No app, teorias em quadro mostram o texto das formas (`extractCanvasText`, que lê o snapshot do tldraw) com o aviso "abra no desktop". No app dá para criar teoria em texto e editar nome, notas e visibilidade de qualquer teoria sem tocar no quadro.
+
+---
+
+## ADR-021: Migration da Sprint 1 (`20261215120000_sprint1.sql`)
+
+**Data:** 2026-12-15 · **Status:** ✅ Escrita e validada localmente (PGlite, 33 checagens); falta aplicar no projeto
+
+### Decisão
+- Teorias ganham `visibility` (igual às reviews: público, seguidores, só eu), contadores e `edited_at`; sai `is_private`.
+- Curtidas: um índice único por alvo (review, teoria, comentário). Contadores mantidos por trigger (`SECURITY DEFINER`).
+- Comentários seguem a visibilidade do conteúdo; o dono do conteúdo pode apagar comentários (moderação).
+- Profiles: `favorite_genres`, `onboarded_at`, username minúsculo e único (sem diferenciar maiúsculas) e cadastro que cria username válido também pelo Google.
+- Bucket `avatars` público, gravação só na pasta do próprio usuário.
+- `get_feed(p_user_id, p_limit, p_before, p_scope)`: reviews + teorias, cursor por data e escopo "quem eu sigo" ou "todo mundo".
+- `titles.popularity` vira `NUMERIC(12,3)` (o TMDB passa de 9999) e ganha `runtime`.
+
+### Consequências
+- ⚠️ O app novo depende dela: sem aplicar, o feed cai na versão antiga e as telas novas de teoria falham.
+
+---
+
+## ADR-022: Proxy do TMDB em Edge Function
+
+**Data:** 2026-12-15 · **Status:** ✅ Código pronto; falta deploy
+
+### Decisão
+`supabase/functions/tmdb` recebe `?path=` (mesmo contrato do client), aceita só caminhos de leitura conhecidos, cacheia em memória e na tabela `tmdb_cache` (6 h para buscas e listas, 24 h para detalhes, 7 dias para gêneros) e limita 120 requisições por minuto por IP. Com `EXPO_PUBLIC_TMDB_PROXY_URL` definido, os apps usam o proxy e a chave do TMDB sai do app. `tmdb-sync` (só com o segredo `TMDB_SYNC_SECRET`, guardado no Vault para o cron) atualiza títulos com mais de 7 dias.
+
+As duas funções rodam com `verify_jwt = false`: as chaves novas do Supabase (`sb_publishable_`/`sb_secret_`) não são JWT e o gateway recusaria todas as chamadas. A autorização fica dentro de cada função, nunca lendo o papel de um JWT sem verificar a assinatura.
+
+---
+
+## ADR-023: Exportar e importar a lista em JSON (no cliente)
+
+**Data:** 2026-12-15 · **Status:** ✅ Aceito
+
+### Decisão
+Arquivo `cinefolify-lista-AAAA-MM-DD.json` com versão, títulos por `(type, tmdb_id)`, status, nota, critérios, notas privadas, progresso e datas. A importação valida com zod, resolve cada título (cache ou TMDB), pergunta o que fazer quando o título já está na lista (manter o meu ou usar o do arquivo) e roda 4 por vez com progresso. Sem Edge Function: o RLS já garante que cada um só escreve na própria lista.
+
+---
+
+## ADR-024: CI enxuto que roda de verdade
+
+**Data:** 2026-12-15 · **Status:** 🟡 Commit no branch local `ci/verificacao-real` (o push exige o escopo `workflow` no `gh`)
+
+### Decisão
+Um job no Ubuntu, em push e PR para `master`: instalar com lockfile congelado, typecheck de todos os pacotes, testes do core, build web do desktop e bundle Android do mobile. Lint (falta config de ESLint), Prettier, build do Tauri por sistema e deploys voltam quando existirem.
+
+---
+
 ## Índice Rápido
 
 | ADR | Tópico | Status |
@@ -481,15 +600,24 @@ Kauan escolheu a **opção 2**. `titles.id` virou id interno (sequence a partir 
 | 005 | TMDB API | ✅ |
 | 006 | Tldraw Canvas | ✅ |
 | 007 | Tauri v2 Desktop | ✅ |
-| 008 | Tipografia Syne + DM Sans | ✅ |
-| 009 | Paleta Orgânica | ✅ |
+| 008 | Tipografia Syne + DM Sans | ⛔ (→ 016) |
+| 009 | Paleta Orgânica | ⛔ (→ 016) |
 | 010 | Motion Animações | ✅ |
 | 011 | Critérios Globais + Custom | ✅ |
 | 012 | Feed Social MVP | ✅ |
-| 013 | Export/Import GDPR | ✅ |
-| 014 | CI/CD Pipeline | ✅ |
+| 013 | Export/Import GDPR | 🟡 (lista: 023) |
+| 014 | CI/CD Pipeline | 🟡 (→ 024) |
 | 015 | id interno + tmdb_id em titles | ✅ |
+| 016 | Identidade da marca (Comfortaa + Poppins, paleta) | ✅ |
+| 017 | Arquivos por plataforma (`react-native`) | ✅ |
+| 018 | Markdown próprio em árvore | ✅ |
+| 019 | tldraw 3.15.6 | 🟡 licença |
+| 020 | Quadro só no desktop | ✅ |
+| 021 | Migration Sprint 1 | 🟡 aplicar |
+| 022 | Proxy TMDB (Edge Function) | 🟡 deploy |
+| 023 | Export/Import da lista (JSON) | ✅ |
+| 024 | CI enxuto | 🟡 push |
 
 ---
 
-> **Próximo:** Criar `TODO.md` com tasks priorizadas → Configurar GitHub CLI → Inicializar repo → Primeiro commit
+> **Próximo:** aplicar a migration 021, publicar as Edge Functions (022), decidir a licença do tldraw (019) e subir o CI (024).
