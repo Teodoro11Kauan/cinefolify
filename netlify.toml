@@ -1,0 +1,28 @@
+# Site do Cinefolify: a versão web do app desktop (apps/desktop, Vite).
+# No painel da Netlify, configure as variáveis (Site settings → Environment variables):
+#   SUPABASE_URL, SUPABASE_ANON_KEY            (obrigatórias)
+#   TMDB_API_KEY  ou  EXPO_PUBLIC_TMDB_PROXY_URL (uma das duas)
+#   EXPO_PUBLIC_CONTACT_EMAIL                  (opcional: troca o email de contato da política)
+# O vite.config.ts aceita esses nomes e os prefixos VITE_ / EXPO_PUBLIC_.
+
+[build]
+  base = "/"
+  command = "pnpm install --frozen-lockfile && pnpm --filter cinefolify-desktop build:web"
+  publish = "apps/desktop/dist"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Arquivos com hash no nome nunca mudam: cache longo
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), microphone=(), geolocation=()"

@@ -207,6 +207,17 @@ export default function RegisterPage() {
         <Button type="submit" size="lg" className="w-full" loading={loading}>
           Criar conta
         </Button>
+        <p className="text-center text-caption text-fg-subtle">
+          Ao criar a conta você concorda com os{' '}
+          <Link to="/legal/termos" className="link font-medium">
+            Termos de uso
+          </Link>{' '}
+          e a{' '}
+          <Link to="/legal/privacidade" className="link font-medium">
+            Política de privacidade
+          </Link>
+          .
+        </p>
       </form>
     </AuthLayout>
   );

@@ -210,3 +210,4 @@ export * from './validation';
 export * from './criteria';
 export * from './share';
 export * from './canvas';
+export * from './legal';

@@ -169,7 +169,17 @@ export default function RegisterScreen() {
           </Button>
         </>
       )}
-      <Text className="text-center text-caption text-fg-subtle">Ao criar a conta você concorda em ser gentil com quem não viu o final ainda.</Text>
+      <Text className="text-center text-caption text-fg-subtle">
+        Ao criar a conta você concorda com os{' '}
+        <Text className="text-caption font-semibold text-accent-text" onPress={() => router.push('/legal/termos' as Href)} accessibilityRole="link">
+          Termos de uso
+        </Text>{' '}
+        e a{' '}
+        <Text className="text-caption font-semibold text-accent-text" onPress={() => router.push('/legal/privacidade' as Href)} accessibilityRole="link">
+          Política de privacidade
+        </Text>
+        . E em ser gentil com quem não viu o final ainda.
+      </Text>
     </AuthShell>
   );
 }

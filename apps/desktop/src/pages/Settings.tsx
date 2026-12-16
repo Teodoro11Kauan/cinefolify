@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { KeyRound, Lock, LogOut, Monitor, Moon, Plus, Sun, Trash2 } from 'lucide-react';
 import {
   useCreateRatingCriterion,
+  useDeleteAccount,
   useDeleteRatingCriterion,
   useRatingCriteria,
   useUpdateRatingCriterion,
@@ -11,7 +12,7 @@ import {
 } from '@cinefolify/core/hooks';
 import { sortCriteria } from '@cinefolify/core/utils';
 import { useToast } from '@cinefolify/ui';
-import { ConfirmDialog } from '@/components/Dialog';
+import { ConfirmDialog, Dialog } from '@/components/Dialog';
 import { Page, PageHeader } from '@/components/layout';
 import { ExportListButton, ImportListButton } from '@/components/ListTransfer';
 import { Button, ErrorNote, IconButton, Input, Segmented, Select, Skeleton } from '@/components/ui';
@@ -74,6 +75,22 @@ export default function SettingsPage() {
               </Button>
             </div>
           </div>
+        </Section>
+
+        <Section title="Sobre" description="Dados de filmes e séries: TMDB. Este produto usa a API do TMDB, mas não é endossado por ela.">
+          <div className="flex flex-wrap gap-x-6 gap-y-2 text-body-sm">
+            <Link to="/legal/privacidade" className="link font-medium">
+              Política de privacidade
+            </Link>
+            <Link to="/legal/termos" className="link font-medium">
+              Termos de uso
+            </Link>
+            <span className="text-fg-muted">Versão {__APP_VERSION__}</span>
+          </div>
+        </Section>
+
+        <Section title="Excluir conta" description="Apaga a conta e tudo o que é seu. Não dá para desfazer.">
+          <DeleteAccount />
         </Section>
       </div>
     </Page>
@@ -257,5 +274,68 @@ function CriterionRow({ criterion, onDelete }: { criterion: RatingCriterionRow; 
         <Trash2 className="h-4 w-4" />
       </IconButton>
     </div>
+  );
+}
+
+const DELETE_WORD = 'EXCLUIR';
+
+function DeleteAccount() {
+  const { userId } = useMe();
+  const { toast } = useToast();
+  const remove = useDeleteAccount();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState('');
+  const ready = typed.trim().toUpperCase() === DELETE_WORD;
+
+  const close = () => {
+    setTyped('');
+    setOpen(false);
+  };
+  const confirm = (e?: FormEvent) => {
+    e?.preventDefault();
+    if (!userId || !ready) return;
+    remove.mutate(
+      { userId },
+      {
+        // Sem sessão, o RequireAuth leva para o login
+        onSuccess: () => toast({ type: 'success', title: 'Conta excluída', description: 'Seus dados foram apagados. Obrigado por ter usado o Cinefolify.' }),
+        onError: (err) => toast({ type: 'error', title: 'Não deu para excluir a conta', description: err.message }),
+      }
+    );
+  };
+
+  return (
+    <>
+      <p className="max-w-prose text-body-sm text-fg-muted">
+        Some tudo: lista, notas, reviews, teorias, comentários, curtidas, seguidores e a foto de perfil. Se quiser guardar a lista, exporte antes em &ldquo;Seus dados&rdquo;.
+      </p>
+      <Button variant="destructive" className="mt-4" icon={<Trash2 className="h-4 w-4" />} onClick={() => setOpen(true)}>
+        Excluir minha conta
+      </Button>
+      <Dialog
+        open={open}
+        onClose={close}
+        title="Excluir conta para sempre?"
+        description="Apaga a conta e tudo o que é seu. Não dá para desfazer."
+        dismissable={!remove.isPending}
+        footer={
+          <>
+            <Button variant="ghost" onClick={close} disabled={remove.isPending}>
+              Cancelar
+            </Button>
+            <Button variant="destructive" onClick={() => confirm()} disabled={!ready} loading={remove.isPending} icon={<Trash2 className="h-4 w-4" />}>
+              Excluir para sempre
+            </Button>
+          </>
+        }
+      >
+        <form onSubmit={confirm}>
+          <label className="block text-body-sm font-medium text-fg" htmlFor="delete-confirm">
+            Digite {DELETE_WORD} para confirmar
+          </label>
+          <Input id="delete-confirm" className="mt-2" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={DELETE_WORD} autoComplete="off" autoFocus />
+        </form>
+      </Dialog>
+    </>
   );
 }

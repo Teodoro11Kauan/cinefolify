@@ -1,0 +1,3 @@
+# SPA: toda rota cai no index.html (React Router cuida do resto).
+# Vale para Netlify e Cloudflare Pages.
+/*    /index.html   200
