@@ -2,6 +2,10 @@
   "name": "cinefolify",
   "version": "0.0.0",
   "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "description": "Cinefolify — Your cinematic second brain. Track, review, theorize.",
   "repository": {
     "type": "git",
