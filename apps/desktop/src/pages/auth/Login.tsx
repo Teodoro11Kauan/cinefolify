@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Eye, EyeOff } from 'lucide-react';
-import { useAuth } from '@cinefolify/api/supabase-provider';
+import { GOOGLE_AUTH_ENABLED, useAuth } from '@cinefolify/api/supabase-provider';
 import { authErrorMessage } from '@cinefolify/api/auth-url';
 import { emailSchema, validationError } from '@cinefolify/core/utils';
 import { useToast } from '@cinefolify/ui';
@@ -63,11 +63,14 @@ export default function LoginPage() {
         </>
       }
     >
-      <Button variant="secondary" size="lg" className="w-full" onClick={google} loading={googleLoading} icon={<GoogleIcon />}>
-        Entrar com Google
-      </Button>
-
-      <Divider>ou com email</Divider>
+      {GOOGLE_AUTH_ENABLED && (
+        <>
+          <Button variant="secondary" size="lg" className="w-full" onClick={google} loading={googleLoading} icon={<GoogleIcon />}>
+            Entrar com Google
+          </Button>
+          <Divider>ou com email</Divider>
+        </>
+      )}
 
       <form onSubmit={submit} className="space-y-5" noValidate>
         <Field label="Email" htmlFor="login-email">

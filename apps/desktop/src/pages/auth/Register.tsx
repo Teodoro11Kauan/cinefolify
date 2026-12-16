@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Check, Eye, EyeOff, Loader2, MailCheck, X } from 'lucide-react';
-import { useAuth } from '@cinefolify/api/supabase-provider';
+import { GOOGLE_AUTH_ENABLED, useAuth } from '@cinefolify/api/supabase-provider';
 import { authErrorMessage } from '@cinefolify/api/auth-url';
 import { useDebounce, useUsernameAvailability } from '@cinefolify/core/hooks';
 import { emailSchema, passwordSchema, passwordStrength, suggestUsername, usernameSchema, validationError } from '@cinefolify/core/utils';
@@ -127,11 +127,14 @@ export default function RegisterPage() {
         </>
       }
     >
-      <Button variant="secondary" size="lg" className="w-full" onClick={google} loading={googleLoading} icon={<GoogleIcon />}>
-        Continuar com Google
-      </Button>
-
-      <Divider>ou com email</Divider>
+      {GOOGLE_AUTH_ENABLED && (
+        <>
+          <Button variant="secondary" size="lg" className="w-full" onClick={google} loading={googleLoading} icon={<GoogleIcon />}>
+            Continuar com Google
+          </Button>
+          <Divider>ou com email</Divider>
+        </>
+      )}
 
       <form onSubmit={submit} className="space-y-5" noValidate>
         <Field label="Email" htmlFor="reg-email" error={errors.email}>

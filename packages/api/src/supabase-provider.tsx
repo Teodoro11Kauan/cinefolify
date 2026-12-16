@@ -3,6 +3,9 @@ import type { User, Session, AuthError } from '@supabase/supabase-js';
 import { supabase } from './supabase-client';
 import { authRedirectUrl, signInWithGoogle as platformGoogle } from './auth-platform';
 
+/** Login com Google só aparece com EXPO_PUBLIC_GOOGLE_AUTH=true (provedor ligado no Supabase). */
+export const GOOGLE_AUTH_ENABLED = process.env.EXPO_PUBLIC_GOOGLE_AUTH === 'true';
+
 type Result = { error: AuthError | Error | null };
 
 interface AuthContextType {

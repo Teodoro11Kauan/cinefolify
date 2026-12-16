@@ -3,7 +3,7 @@ import { Pressable, TextInput, View } from 'react-native';
 import { Link, useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useAuth } from '@cinefolify/api/supabase-provider';
+import { GOOGLE_AUTH_ENABLED, useAuth } from '@cinefolify/api/supabase-provider';
 import { authErrorMessage } from '@cinefolify/api/auth-url';
 import { useDebounce, useUsernameAvailability } from '@cinefolify/core/hooks';
 import { emailSchema, passwordSchema, passwordStrength, suggestUsername, usernameSchema, validationError } from '@cinefolify/core/utils';
@@ -161,10 +161,14 @@ export default function RegisterScreen() {
       <Button size="lg" onPress={submit} loading={loading}>
         Criar conta
       </Button>
-      <OrDivider />
-      <Button size="lg" variant="outline" onPress={google} loading={googleLoading} icon={<Ionicons name="logo-google" size={18} color={colors.fg} />}>
-        Continuar com Google
-      </Button>
+      {GOOGLE_AUTH_ENABLED && (
+        <>
+          <OrDivider />
+          <Button size="lg" variant="outline" onPress={google} loading={googleLoading} icon={<Ionicons name="logo-google" size={18} color={colors.fg} />}>
+            Continuar com Google
+          </Button>
+        </>
+      )}
       <Text className="text-center text-caption text-fg-subtle">Ao criar a conta você concorda em ser gentil com quem não viu o final ainda.</Text>
     </AuthShell>
   );

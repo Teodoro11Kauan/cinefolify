@@ -1,5 +1,5 @@
 export { supabase } from './supabase-client';
-export { SupabaseProvider, useAuth } from './supabase-provider';
+export { GOOGLE_AUTH_ENABLED, SupabaseProvider, useAuth } from './supabase-provider';
 export { authRedirectUrl, completeAuthFromUrl, signInWithGoogle } from './auth-platform';
 export { parseAuthParams, authErrorMessage } from './auth-url';
 export { tmdb, tmdbConfig, buildQuery } from './tmdb-client';
