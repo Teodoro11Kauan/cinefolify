@@ -1,0 +1,75 @@
+# Instalador do Windows (Tauri) publicado como rascunho no GitHub Releases.
+# Dispara ao criar uma tag vX.Y.Z (ex.: git tag v1.0.0 && git push origin v1.0.0)
+# ou à mão em Actions → Release desktop → Run workflow.
+#
+# Segredos do repositório (Settings → Secrets and variables → Actions):
+#   SUPABASE_URL, SUPABASE_ANON_KEY       obrigatórios
+#   TMDB_API_KEY ou TMDB_PROXY_URL        um dos dois
+# Variável (aba Variables): CONTACT_EMAIL
+#
+# Sem certificado de assinatura, o Windows mostra "editor desconhecido" na
+# primeira instalação (SmartScreen). Funciona; só pede "Mais informações → Executar assim mesmo".
+
+name: Release desktop
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-desktop-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+      TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+      EXPO_PUBLIC_TMDB_PROXY_URL: ${{ secrets.TMDB_PROXY_URL }}
+      EXPO_PUBLIC_CONTACT_EMAIL: ${{ vars.CONTACT_EMAIL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Conferir segredos
+        shell: bash
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Configure os segredos SUPABASE_URL e SUPABASE_ANON_KEY no repositório."
+            exit 1
+          fi
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+
+      - run: pnpm install --frozen-lockfile
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/desktop
+          tagName: v__VERSION__
+          releaseName: Cinefolify v__VERSION__
+          releaseBody: |
+            Instalador do Windows. Baixe o `.exe` (ou o `.msi`), abra e siga os passos.
+            Se o Windows avisar "editor desconhecido": Mais informações → Executar assim mesmo.
+            O que mudou: veja o CHANGELOG.md.
+          releaseDraft: true
+          prerelease: false

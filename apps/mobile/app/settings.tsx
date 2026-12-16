@@ -1,11 +1,13 @@
 import { useState, type ReactNode } from 'react';
 import { ActivityIndicator, Alert, Linking, Pressable, ScrollView, Switch, View } from 'react-native';
 import Constants from 'expo-constants';
+import { useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '@cinefolify/api/supabase-provider';
 import { authErrorMessage } from '@cinefolify/api/auth-url';
 import {
   useCreateRatingCriterion,
+  useDeleteAccount,
   useDeleteRatingCriterion,
   useRatingCriteria,
   useUpdateProfile,
@@ -28,7 +30,9 @@ export default function SettingsScreen() {
   const { user, userId, profile } = useMe();
   const transfer = useListTransfer(userId);
   const updateProfile = useUpdateProfile();
+  const router = useRouter();
   const [passwordOpen, setPasswordOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [criterion, setCriterion] = useState<RatingCriterionRow | 'new' | null>(null);
 
   const criteria = useRatingCriteria(userId);
@@ -126,15 +130,22 @@ export default function SettingsScreen() {
 
         <Section title="Sobre">
           <Row icon="film-outline" label="Dados de filmes e séries" hint="TMDB. Este produto usa a API do TMDB, mas não é endossado por ela." onPress={() => Linking.openURL('https://www.themoviedb.org')} />
+          <Row icon="shield-checkmark-outline" label="Política de privacidade" onPress={() => router.push('/legal/privacidade' as Href)} />
+          <Row icon="document-text-outline" label="Termos de uso" onPress={() => router.push('/legal/termos' as Href)} />
           <Row icon="information-circle-outline" label={`Versão ${version}`} />
         </Section>
 
         <Button variant="outline" onPress={confirmSignOut} textClassName="text-error" icon={<Ionicons name="log-out-outline" size={18} color={colors.error} />}>
           Sair da conta
         </Button>
+
+        <Pressable onPress={() => setDeleteOpen(true)} className="items-center py-2 active:opacity-60" accessibilityRole="button">
+          <Text className="text-body-sm text-fg-muted underline">Excluir minha conta</Text>
+        </Pressable>
       </ScrollView>
 
       <PasswordSheet visible={passwordOpen} onClose={() => setPasswordOpen(false)} />
+      {userId && <DeleteAccountSheet visible={deleteOpen} onClose={() => setDeleteOpen(false)} userId={userId} onExport={transfer.exportList} />}
       {userId && <CriterionSheet userId={userId} value={criterion} onClose={() => setCriterion(null)} nextOrder={defs.length + 1} />}
     </View>
   );
@@ -328,6 +339,71 @@ function CriterionSheet({
           <Segmented value={weight} onChange={setWeight} options={WEIGHTS.map((w) => ({ value: w, label: `${w.replace('.', ',')}×` }))} accessibilityLabel="Peso" />
           <Text className="text-caption text-fg-muted">Peso 2 conta o dobro de um critério com peso 1.</Text>
         </View>
+      </View>
+    </Modal>
+  );
+}
+
+const DELETE_WORD = 'EXCLUIR';
+
+/** Exclusão da conta: explica o que some, sugere exportar antes e pede a palavra. */
+function DeleteAccountSheet({ visible, onClose, userId, onExport }: { visible: boolean; onClose: () => void; userId: string; onExport: () => void }) {
+  const colors = useThemeColors();
+  const { toast } = useToast();
+  const remove = useDeleteAccount();
+  const [typed, setTyped] = useState('');
+  const ready = typed.trim().toUpperCase() === DELETE_WORD;
+
+  const close = () => {
+    setTyped('');
+    onClose();
+  };
+  const confirm = () =>
+    remove.mutate(
+      { userId },
+      {
+        // Sem sessão, o AuthGate leva para o login sozinho
+        onSuccess: () => toast({ type: 'success', title: 'Conta excluída', description: 'Seus dados foram apagados. Obrigado por ter usado o Cinefolify.' }),
+        onError: (e) => toast({ type: 'error', title: 'Não deu para excluir a conta', description: e.message }),
+      }
+    );
+
+  return (
+    <Modal
+      visible={visible}
+      onClose={close}
+      title="Excluir conta"
+      description="Apaga a conta e tudo o que é seu: lista, notas, reviews, teorias, comentários, curtidas e seguidores. Não dá para desfazer."
+      footer={
+        <View className="gap-2">
+          <Button
+            onPress={confirm}
+            disabled={!ready}
+            loading={remove.isPending}
+            variant="destructive"
+            icon={<Ionicons name="trash-outline" size={18} color={colors['error-foreground']} />}
+          >
+            Excluir para sempre
+          </Button>
+          <Button variant="ghost" onPress={close}>
+            Cancelar
+          </Button>
+        </View>
+      }
+    >
+      <View className="gap-4">
+        <Pressable onPress={onExport} className="flex-row items-center gap-2 rounded-xl bg-bg-subtle p-3 active:opacity-70" accessibilityRole="button">
+          <Ionicons name="share-outline" size={18} color={colors['accent-text']} />
+          <Text className="flex-1 text-body-sm">Quer guardar sua lista? Exporte antes de excluir.</Text>
+        </Pressable>
+        <Input
+          label={`Digite ${DELETE_WORD} para confirmar`}
+          value={typed}
+          onChangeText={setTyped}
+          autoCapitalize="characters"
+          autoCorrect={false}
+          placeholder={DELETE_WORD}
+        />
       </View>
     </Modal>
   );
