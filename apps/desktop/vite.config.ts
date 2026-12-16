@@ -1,6 +1,7 @@
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
+import { readFileSync } from 'fs';
 
 export default defineConfig(({ mode }) => {
   // O código compartilhado (packages/api) lê process.env.EXPO_PUBLIC_*, que só
@@ -14,10 +15,14 @@ export default defineConfig(({ mode }) => {
     EXPO_PUBLIC_TMDB_IMAGE_BASE_URL: pick('EXPO_PUBLIC_TMDB_IMAGE_BASE_URL', 'VITE_TMDB_IMAGE_BASE_URL', 'TMDB_IMAGE_BASE_URL'),
     EXPO_PUBLIC_TMDB_PROXY_URL: pick('EXPO_PUBLIC_TMDB_PROXY_URL', 'VITE_TMDB_PROXY_URL'),
     EXPO_PUBLIC_GOOGLE_AUTH: pick('EXPO_PUBLIC_GOOGLE_AUTH', 'VITE_GOOGLE_AUTH'),
+    EXPO_PUBLIC_CONTACT_EMAIL: pick('EXPO_PUBLIC_CONTACT_EMAIL', 'VITE_CONTACT_EMAIL'),
   };
-  const define = Object.fromEntries(
-    Object.entries(shared).map(([k, v]) => [`process.env.${k}`, JSON.stringify(v)])
-  );
+  // Versão única do app desktop: a do tauri.conf.json (a que vai no instalador)
+  const tauriConf = JSON.parse(readFileSync(path.resolve(__dirname, 'src-tauri/tauri.conf.json'), 'utf8')) as { version: string };
+  const define = {
+    ...Object.fromEntries(Object.entries(shared).map(([k, v]) => [`process.env.${k}`, JSON.stringify(v)])),
+    __APP_VERSION__: JSON.stringify(tauriConf.version),
+  };
 
   return {
   define,

@@ -9,6 +9,7 @@ import LoginPage from '@/pages/auth/Login';
 import RegisterPage from '@/pages/auth/Register';
 import ResetPasswordPage from '@/pages/auth/ResetPassword';
 import FeedPage from '@/pages/Feed';
+import LegalPage from '@/pages/Legal';
 import ListsPage from '@/pages/Lists';
 import NotFoundPage from '@/pages/NotFound';
 import OnboardingPage from '@/pages/Onboarding';
@@ -99,6 +100,7 @@ const router = createBrowserRouter([
       },
       { path: 'auth/reset', element: <ResetPasswordPage /> },
       { path: 'auth/callback', element: <AuthCallbackPage /> },
+      { path: 'legal/:doc', element: <LegalPage /> },
       {
         element: <RequireAuth />,
         children: [

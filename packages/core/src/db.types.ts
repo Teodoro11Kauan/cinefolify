@@ -319,6 +319,9 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
+            "delete_my_account":
+{ Args: never; Returns: undefined
+                           },
             "calculate_weighted_average":
 { Args: { "criteria": Json }; Returns: number
                            },

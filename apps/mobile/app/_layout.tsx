@@ -22,7 +22,7 @@ import '../src/global.css';
 SplashScreen.preventAutoHideAsync();
 
 // Rotas que funcionam sem login
-const PUBLIC_ROOTS = new Set(['(auth)', 'auth']);
+const PUBLIC_ROOTS = new Set(['(auth)', 'auth', 'legal']);
 
 /**
  * Decide para onde a pessoa vai: sem sessão → login; logada mas sem
@@ -50,6 +50,8 @@ function AuthGate() {
     }
     // Callback do OAuth/email resolve sozinho e depois manda para o feed
     if (root === 'auth') return;
+    // Privacidade e termos abrem para qualquer um, logado ou não
+    if (root === 'legal') return;
     if (profile.isLoading) return;
     // Antes da migration da Sprint 1 a coluna não existe: não prende ninguém no onboarding
     const needsOnboarding = !!profile.data && 'onboarded_at' in profile.data && !profile.data.onboarded_at;
@@ -108,6 +110,7 @@ export default function RootLayout() {
         <Stack.Screen name="theory/editor" options={{ animation: 'slide_from_bottom' }} />
         <Stack.Screen name="u/[username]" />
         <Stack.Screen name="settings" />
+        <Stack.Screen name="legal/[doc]" />
         <Stack.Screen name="auth/callback" options={{ animation: 'fade' }} />
         <Stack.Screen name="auth/reset" options={{ animation: 'fade' }} />
       </Stack>
