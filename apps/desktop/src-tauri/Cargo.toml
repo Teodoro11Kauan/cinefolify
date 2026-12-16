@@ -1,6 +1,6 @@
 [package]
 name = "cinefolify_app"
-version = "0.0.1"
+version = "1.0.0"
 description = "Cinefolify - Your cinematic second brain"
 authors = ["Kauan Teodoro Lucio"]
 edition = "2021"
