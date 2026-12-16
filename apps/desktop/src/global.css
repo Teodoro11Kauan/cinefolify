@@ -73,6 +73,7 @@
     --border-subtle-rgb: 239 241 230;
     --font-display: "Comfortaa_700Bold", "Comfortaa", ui-rounded, system-ui, sans-serif;
     --font-body: "Poppins_400Regular", "Poppins", system-ui, sans-serif;
+    color-scheme: light;
   }
 
   .dark {
@@ -86,8 +87,8 @@
     --fg-rgb: 249 251 242;
     --fg-muted: #A3A8B4;
     --fg-muted-rgb: 163 168 180;
-    --fg-subtle: #737A8A;
-    --fg-subtle-rgb: 115 122 138;
+    --fg-subtle: #8A90A0;
+    --fg-subtle-rgb: 138 144 160;
     --accent: #F4743B;
     --accent-rgb: 244 116 59;
     --accent-hover: #F78A57;
@@ -138,30 +139,102 @@
     --border-strong-rgb: 69 75 90;
     --border-subtle: #2F3440;
     --border-subtle-rgb: 47 52 64;
+    color-scheme: dark;
   }
 
-  * {
+  /* O preset desliga o preflight do Tailwind (o mobile usa NativeWind).
+     No desktop precisamos de um reset mínimo para borda, margem e botões. */
+  *,
+  ::before,
+  ::after {
+    box-sizing: border-box;
+    border-width: 0;
+    border-style: solid;
     @apply border-border;
   }
 
-  body {
-    @apply bg-bg text-fg font-body antialiased;
-      }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
 
-  h1, h2, h3 {
+  body {
+    margin: 0;
+    @apply bg-bg text-fg font-body antialiased;
+    font-size: 15px;
+    line-height: 1.6;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1, h2, h3, h4, h5, h6, p, blockquote, figure, pre, dl, dd, ul, ol, hr {
+    margin: 0;
+  }
+
+  h1, h2, h3, h4 {
     font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  ul, ol {
+    padding: 0;
+    list-style: none;
+  }
+
+  button, input, select, textarea {
+    font: inherit;
+    color: inherit;
+    margin: 0;
+  }
+
+  button {
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    text-align: inherit;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: inherit;
+  }
+
+  img, video, canvas {
+    display: block;
+    max-width: 100%;
+  }
+
+  svg {
+    flex-shrink: 0;
   }
 
   html {
     @apply scroll-smooth;
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *, ::before, ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
   *:focus-visible {
-    @apply outline-none ring-2 ring-border-strong ring-offset-2 ring-offset-bg;
+    outline: 2px solid rgb(var(--accent-text-rgb));
+    outline-offset: 2px;
   }
 
   ::selection {
-    @apply bg-accent/20 text-fg;
+    @apply bg-accent/25 text-fg;
   }
 
   ::-webkit-scrollbar {
@@ -184,28 +257,156 @@
   }
 
   .link {
-    @apply text-accent hover:text-accent-hover underline-offset-2 hover:underline transition-colors;
+    @apply text-accent-text underline-offset-4 hover:underline transition-colors;
+  }
+
+  .overline {
+    @apply font-semibold text-caption uppercase tracking-[0.14em] text-fg-muted;
   }
 
   .card {
-    @apply bg-bg-elevated border border-border rounded-xl shadow-soft transition-shadow hover:shadow-medium;
+    @apply bg-bg-elevated border border-border rounded-2xl shadow-soft;
   }
 
   .input {
-    @apply w-full px-4 py-2.5 rounded-lg bg-bg-elevated border border-border text-fg placeholder:text-fg-subtle
-           focus:outline-none focus:ring-2 focus:ring-border-strong
+    @apply w-full px-3.5 py-2.5 rounded-xl bg-bg-elevated border border-border text-fg placeholder:text-fg-subtle
+           hover:border-border-strong focus:outline-none focus:border-accent-text focus:ring-2 focus:ring-accent/25
            disabled:opacity-50 disabled:cursor-not-allowed
            transition-colors;
   }
 
-  .btn {
-    @apply inline-flex items-center justify-center font-medium rounded-lg transition-all duration-200
-           focus:outline-none focus:ring-2 focus:ring-offset-2
-           disabled:opacity-50 disabled:pointer-events-none;
+  .input-invalid {
+    @apply border-error focus:ring-error/30;
   }
-  .btn-primary { @apply btn bg-accent text-accent-foreground hover:bg-accent-hover active:bg-accent/90 focus:ring-accent; }
-  .btn-secondary { @apply btn bg-bg-elevated text-fg border border-border hover:bg-subtle active:bg-subtle focus:ring-border-strong; }
-  .btn-outline { @apply btn bg-transparent text-fg border-2 border-border hover:bg-subtle active:bg-subtle focus:ring-border-strong; }
-  .btn-ghost { @apply btn bg-transparent text-fg hover:bg-subtle active:bg-subtle focus:ring-border-strong; }
-  .btn-destructive { @apply btn bg-error text-error-foreground hover:bg-error-hover active:bg-error/90 focus:ring-error; }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 font-medium rounded-xl transition-colors duration-150
+           disabled:opacity-50 disabled:pointer-events-none select-none whitespace-nowrap;
+  }
+  .btn-primary { @apply btn bg-accent text-accent-foreground hover:bg-accent-hover; }
+  .btn-secondary { @apply btn bg-bg-elevated text-fg border border-border hover:bg-subtle hover:border-border-strong; }
+  .btn-outline { @apply btn bg-transparent text-fg border border-border-strong hover:bg-subtle; }
+  .btn-ghost { @apply btn bg-transparent text-fg hover:bg-subtle; }
+  .btn-destructive { @apply btn bg-error text-error-foreground hover:bg-error-hover; }
+
+  /* Markdown renderizado (reviews e teorias) */
+  .md {
+    @apply text-body-md text-fg;
+    overflow-wrap: anywhere;
+  }
+  .md > * + * {
+    margin-top: 0.9em;
+  }
+  /* # vira h2, ## h3, ### h4 (a página já tem o h1) */
+  .md h2 { @apply text-heading-lg; }
+  .md h3 { @apply text-heading-md; }
+  .md h4 { @apply text-heading-sm; }
+  .md h2, .md h3, .md h4 {
+    margin-top: 1.4em;
+  }
+  .md > :first-child {
+    margin-top: 0;
+  }
+  .md blockquote {
+    @apply border-l-[3px] border-secondary pl-4 text-fg-muted italic;
+  }
+  .md ul {
+    list-style: disc;
+    padding-left: 1.4em;
+  }
+  .md ol {
+    list-style: decimal;
+    padding-left: 1.6em;
+  }
+  .md li + li {
+    margin-top: 0.25em;
+  }
+  .md li::marker {
+    @apply text-fg-subtle;
+  }
+  .md code {
+    @apply font-mono text-[0.88em] bg-subtle rounded-md px-1.5 py-0.5;
+  }
+  .md pre {
+    @apply bg-subtle rounded-xl p-4 overflow-x-auto text-body-sm;
+  }
+  .md pre code {
+    @apply bg-transparent p-0;
+  }
+  .md hr {
+    @apply border-0 h-px bg-border my-6;
+  }
+  .md a {
+    @apply text-accent-text underline underline-offset-4 decoration-accent/40 hover:decoration-accent;
+  }
+  .md del {
+    @apply text-fg-muted;
+  }
+
+  .spoiler {
+    @apply rounded-md px-1 cursor-pointer transition-colors duration-200;
+    background-color: rgb(var(--fg-rgb) / 0.82);
+    color: transparent;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  .spoiler * {
+    color: transparent !important;
+  }
+  .spoiler[data-revealed='true'] {
+    @apply bg-subtle text-fg cursor-text;
+  }
+  .spoiler[data-revealed='true'] * {
+    color: inherit !important;
+  }
+
+  /* Slider de nota (0–10) */
+  .range {
+    -webkit-appearance: none;
+    appearance: none;
+    @apply w-full h-2 rounded-full bg-subtle cursor-pointer;
+    background-image: linear-gradient(rgb(var(--accent-rgb)), rgb(var(--accent-rgb)));
+    background-repeat: no-repeat;
+    background-size: var(--fill, 0%) 100%;
+  }
+  .range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    @apply w-5 h-5 rounded-full bg-bg-elevated border-2 border-accent shadow-soft;
+    transition: transform 150ms;
+  }
+  .range:active::-webkit-slider-thumb {
+    transform: scale(1.15);
+  }
+  .range::-moz-range-thumb {
+    @apply w-5 h-5 rounded-full bg-bg-elevated border-2 border-accent shadow-soft;
+  }
+  .range:disabled {
+    @apply opacity-50 cursor-not-allowed;
+  }
+
+  .skeleton {
+    @apply bg-subtle rounded-lg relative overflow-hidden;
+  }
+  .skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgb(var(--bg-elevated-rgb) / 0.55), transparent);
+    animation: shimmer 1.4s infinite;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
 }

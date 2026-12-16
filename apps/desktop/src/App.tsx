@@ -1,172 +1,133 @@
-import { BrowserRouter, Routes, Route, Link, NavLink as RRNavLink, Outlet, Navigate } from 'react-router-dom';
-import { useAuth } from '@cinefolify/api/supabase-provider';
-import { Toast } from '@cinefolify/ui';
-import { cn } from '@cinefolify/core/utils';
-import { Home, Search, List, User, LogOut, type LucideIcon } from 'lucide-react';
-import logotype from './assets/brand/logotype.svg?raw';
+import { useEffect } from 'react';
+import { createBrowserRouter, Navigate, Outlet, RouterProvider, ScrollRestoration, useLocation, useNavigate, type Location } from 'react-router-dom';
+import { AppShell } from '@/components/AppShell';
+import { Button, FullScreenLoader } from '@/components/ui';
+import { useMe } from '@/lib/session';
+import AuthCallbackPage from '@/pages/auth/AuthCallback';
+import ForgotPage from '@/pages/auth/Forgot';
+import LoginPage from '@/pages/auth/Login';
+import RegisterPage from '@/pages/auth/Register';
+import ResetPasswordPage from '@/pages/auth/ResetPassword';
+import FeedPage from '@/pages/Feed';
+import ListsPage from '@/pages/Lists';
+import NotFoundPage from '@/pages/NotFound';
+import OnboardingPage from '@/pages/Onboarding';
+import ProfilePage from '@/pages/Profile';
+import ReviewDetailPage from '@/pages/ReviewDetail';
+import ReviewEditorPage from '@/pages/ReviewEditor';
+import SearchPage from '@/pages/Search';
+import SettingsPage from '@/pages/Settings';
+import TheoryDetailPage from '@/pages/TheoryDetail';
+import TheoryNewPage from '@/pages/TheoryNew';
+import TitlePage from '@/pages/Title';
 
-function ProtectedRoute({ children }: { children: React.ReactNode }) {
-  const { user, loading } = useAuth();
+/** Raiz: rolagem restaurada por rota e desvio para a troca de senha quando o link de recuperação chega. */
+function Root() {
+  const { passwordRecovery } = useMe();
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (passwordRecovery && location.pathname !== '/auth/reset') navigate('/auth/reset', { replace: true });
+  }, [passwordRecovery, location.pathname, navigate]);
+  return (
+    <>
+      <ScrollRestoration />
+      <Outlet />
+    </>
+  );
+}
 
-  if (loading) {
+/** Telas de conta: quem já entrou vai direto para o app (ou para onde estava indo). */
+function PublicOnly() {
+  const { user, loading } = useMe();
+  const location = useLocation();
+  if (loading) return <FullScreenLoader />;
+  if (user) {
+    const from = (location.state as { from?: Location } | null)?.from;
+    return <Navigate to={from ? `${from.pathname}${from.search}${from.hash}` : '/'} replace />;
+  }
+  return <Outlet />;
+}
+
+/**
+ * Rotas protegidas. Sem sessão → /login. Com sessão mas sem onboarding → /onboarding.
+ * `onboarded_at` só existe depois da migration da Sprint 1: sem a coluna, não força o onboarding.
+ */
+function RequireAuth() {
+  const { user, loading, profile, profileQuery, signOut } = useMe();
+  const location = useLocation();
+  if (loading) return <FullScreenLoader />;
+  if (!user) return <Navigate to="/login" replace state={{ from: location }} />;
+  if (profileQuery.isLoading) return <FullScreenLoader label="Carregando seu perfil" />;
+  if (profileQuery.error || !profile) {
     return (
-      <div className="flex h-screen items-center justify-center bg-bg">
-        <div className="animate-spin rounded-full h-8 w-8 border-2 border-accent border-t-transparent" />
+      <div className="flex min-h-screen items-center justify-center bg-bg px-6">
+        <div className="max-w-md space-y-4">
+          <h1 className="text-display-sm font-bold text-fg">Não deu para abrir seu perfil</h1>
+          <p className="text-body-md text-fg-muted">
+            {profileQuery.error ? 'O servidor não respondeu como esperado. Confira a internet e tente de novo.' : 'Sua conta existe, mas o perfil não foi criado. Saia e entre de novo.'}
+          </p>
+          <div className="flex gap-2">
+            <Button onClick={() => profileQuery.refetch()}>Tentar de novo</Button>
+            <Button variant="ghost" onClick={() => signOut()}>
+              Sair
+            </Button>
+          </div>
+        </div>
       </div>
     );
   }
-
-  if (!user) {
-    return <Navigate to="/login" replace />;
-  }
-
-  return <>{children}</>;
+  const needsOnboarding = 'onboarded_at' in profile && !profile.onboarded_at;
+  const atOnboarding = location.pathname === '/onboarding';
+  if (needsOnboarding && !atOnboarding) return <Navigate to="/onboarding" replace />;
+  if (!needsOnboarding && atOnboarding) return <Navigate to="/" replace />;
+  return <Outlet />;
 }
 
-function App() {
-  return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route
-          path="/*"
-          element={
-            <ProtectedRoute>
-              <MainLayout />
-            </ProtectedRoute>
-          }
-        />
-      </Routes>
-    </BrowserRouter>
-  );
+const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <Root />,
+    children: [
+      {
+        element: <PublicOnly />,
+        children: [
+          { path: 'login', element: <LoginPage /> },
+          { path: 'register', element: <RegisterPage /> },
+          { path: 'forgot', element: <ForgotPage /> },
+        ],
+      },
+      { path: 'auth/reset', element: <ResetPasswordPage /> },
+      { path: 'auth/callback', element: <AuthCallbackPage /> },
+      {
+        element: <RequireAuth />,
+        children: [
+          { path: 'onboarding', element: <OnboardingPage /> },
+          {
+            element: <AppShell />,
+            children: [
+              { index: true, element: <FeedPage /> },
+              { path: 'feed', element: <Navigate to="/" replace /> },
+              { path: 'search', element: <SearchPage /> },
+              { path: 'title/:id', element: <TitlePage /> },
+              { path: 'review/new', element: <ReviewEditorPage /> },
+              { path: 'review/:id', element: <ReviewDetailPage /> },
+              { path: 'review/:id/edit', element: <ReviewEditorPage /> },
+              { path: 'theory/new', element: <TheoryNewPage /> },
+              { path: 'theory/:id', element: <TheoryDetailPage /> },
+              { path: 'lists', element: <ListsPage /> },
+              { path: 'profile', element: <ProfilePage /> },
+              { path: 'u/:username', element: <ProfilePage /> },
+              { path: 'settings', element: <SettingsPage /> },
+              { path: '*', element: <NotFoundPage /> },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+]);
+
+export default function App() {
+  return <RouterProvider router={router} />;
 }
-
-// Placeholder pages - will be replaced with actual implementations
-function LoginPage() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-bg p-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <h1 className="text-display-md font-bold text-fg">Cinefolify</h1>
-          <p className="text-fg-muted mt-2">Entre na sua conta</p>
-        </div>
-        <div className="card p-6">
-          <form className="space-y-4">
-            <div>
-              <label className="block text-body-sm font-medium text-fg mb-1.5">Email</label>
-              <input type="email" className="input" placeholder="seu@email.com" />
-            </div>
-            <div>
-              <label className="block text-body-sm font-medium text-fg mb-1.5">Senha</label>
-              <input type="password" className="input" placeholder="••••••••" />
-            </div>
-            <button className="btn-primary w-full mt-2">Entrar</button>
-          </form>
-          <p className="text-center text-body-sm text-fg-muted mt-6">
-            Não tem conta? <a href="/register" className="text-accent-text hover:underline">Cadastre-se</a>
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function RegisterPage() {
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-bg p-4">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <h1 className="text-display-md font-bold text-fg">Cinefolify</h1>
-          <p className="text-fg-muted mt-2">Crie sua conta</p>
-        </div>
-        <div className="card p-6">
-          <form className="space-y-4">
-            <div>
-              <label className="block text-body-sm font-medium text-fg mb-1.5">Nome de usuário</label>
-              <input type="text" className="input" placeholder="@usuario" />
-            </div>
-            <div>
-              <label className="block text-body-sm font-medium text-fg mb-1.5">Email</label>
-              <input type="email" className="input" placeholder="seu@email.com" />
-            </div>
-            <div>
-              <label className="block text-body-sm font-medium text-fg mb-1.5">Senha</label>
-              <input type="password" className="input" placeholder="•••••••• (mín. 8)" />
-            </div>
-            <div>
-              <label className="block text-body-sm font-medium text-fg mb-1.5">Confirmar senha</label>
-              <input type="password" className="input" placeholder="••••••••" />
-            </div>
-            <button className="btn-primary w-full mt-2">Criar conta</button>
-          </form>
-          <p className="text-center text-body-sm text-fg-muted mt-6">
-            Já tem conta? <a href="/login" className="text-accent-text hover:underline">Entre</a>
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function MainLayout() {
-  return (
-    <div className="flex h-screen bg-bg">
-      <aside className="w-64 bg-bg-elevated border-r border-border flex flex-col">
-        <div className="p-4 border-b border-border">
-          <Link to="/feed" aria-label="Cinefolify, ir para o feed" className="block w-28 text-fg">
-            {/* SVG em linha com fill=currentColor: segue o tema claro/escuro */}
-            <span className="block [&>svg]:w-full [&>svg]:h-auto" dangerouslySetInnerHTML={{ __html: logotype }} />
-          </Link>
-        </div>
-        <nav className="flex-1 p-4 space-y-1">
-          <NavLink to="/feed" icon={Home} label="Feed" />
-          <NavLink to="/search" icon={Search} label="Buscar" />
-          <NavLink to="/lists" icon={List} label="Minhas Listas" />
-          <NavLink to="/profile" icon={User} label="Perfil" />
-        </nav>
-        <div className="p-4 border-t border-border">
-          <button className="btn-secondary w-full justify-start gap-2">
-            <LogOut className="w-5 h-5" />
-            Sair
-          </button>
-        </div>
-      </aside>
-      <main className="flex-1 overflow-auto">
-        <Outlet />
-      </main>
-    </div>
-  );
-}
-
-function NavLink({ to, icon: Icon, label }: { to: string; icon: LucideIcon; label: string }) {
-  return (
-    <RRNavLink
-      to={to}
-      className={({ isActive }) => cn(
-        'flex items-center gap-3 px-3 py-2 rounded-lg text-body-md transition-colors',
-        isActive ? 'bg-accent/10 text-accent-text font-medium' : 'text-fg-muted hover:bg-subtle hover:text-fg'
-      )}
-    >
-      <Icon size={20} color="currentColor" />
-      {label}
-    </RRNavLink>
-  );
-}
-
-// Placeholder pages
-function FeedPage() { return <PageTitle title="Feed" />; }
-function SearchPage() { return <PageTitle title="Buscar" />; }
-function ListsPage() { return <PageTitle title="Minhas Listas" />; }
-function ProfilePage() { return <PageTitle title="Perfil" />; }
-
-function PageTitle({ title }: { title: string }) {
-  return (
-    <div className="p-8">
-      <h1 className="text-display-md font-bold text-fg">{title}</h1>
-      <p className="text-fg-muted mt-2">Em desenvolvimento...</p>
-    </div>
-  );
-}
-
-export default App;
