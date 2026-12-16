@@ -94,3 +94,26 @@ export function useFollowCounts(userId: string | null) {
     },
   });
 }
+
+/**
+ * Exclui a conta de quem está logado: apaga os avatares no Storage (o banco
+ * não alcança os arquivos), chama `delete_my_account` (o resto sai em cascata),
+ * encerra a sessão e limpa o cache local.
+ */
+export function useDeleteAccount() {
+  const queryClient = useQueryClient();
+  return useSupabaseMutation<null, { userId: string }>(async ({ userId }) => {
+    const bucket = supabase.storage.from('avatars');
+    const { data: files } = await bucket.list(userId, { limit: 100 });
+    if (files?.length) {
+      const { error: removeError } = await bucket.remove(files.map((f) => `${userId}/${f.name}`));
+      if (removeError) return { data: null, error: removeError };
+    }
+    const { error } = await supabase.rpc('delete_my_account');
+    if (error) return { data: null, error };
+    // A sessão já não vale: sai só deste aparelho, sem chamar o servidor
+    await supabase.auth.signOut({ scope: 'local' });
+    queryClient.clear();
+    return { data: null, error: null };
+  });
+}
