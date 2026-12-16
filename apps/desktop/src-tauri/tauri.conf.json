@@ -25,7 +25,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self' data: https://image.tmdb.org https://mvcqyexydmuhzhwzztvo.supabase.co; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://mvcqyexydmuhzhwzztvo.supabase.co wss://mvcqyexydmuhzhwzztvo.supabase.co https://api.themoviedb.org; img-src 'self' data: https://image.tmdb.org;"
+      "csp": "default-src 'self' data: https://image.tmdb.org https://mvcqyexydmuhzhwzztvo.supabase.co https://cdn.tldraw.com; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data: https://cdn.tldraw.com; connect-src 'self' https://mvcqyexydmuhzhwzztvo.supabase.co wss://mvcqyexydmuhzhwzztvo.supabase.co https://api.themoviedb.org https://cdn.tldraw.com; img-src 'self' data: blob: https://image.tmdb.org https://mvcqyexydmuhzhwzztvo.supabase.co https://lh3.googleusercontent.com https://cdn.tldraw.com; worker-src 'self' blob:;"
     }
   },
   "bundle": {
