@@ -298,12 +298,27 @@ importers:
 
   packages/api:
     dependencies:
+      '@react-native-async-storage/async-storage':
+        specifier: '>=1.23.0'
+        version: 1.23.1(react-native@0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))
       '@supabase/supabase-js':
         specifier: ^2.39.0
         version: 2.120.0
+      expo-linking:
+        specifier: '>=6.3.0'
+        version: 6.3.1(expo@51.0.39(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(react-native@0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))(react@18.2.0))
+      expo-web-browser:
+        specifier: '>=13.0.0'
+        version: 13.0.3(expo@51.0.39(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(react-native@0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))(react@18.2.0))
       react:
         specifier: ^18.2.0
         version: 18.2.0
+      react-native:
+        specifier: '>=0.74.0'
+        version: 0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0)
+      react-native-url-polyfill:
+        specifier: '>=2.0.0'
+        version: 2.0.0(react-native@0.74.0(@babel/core@7.29.17)(@babel/preset-env@7.29.17(@babel/core@7.29.17))(@types/react@18.2.79)(react@18.2.0))
     devDependencies:
       '@cinefolify/config':
         specifier: workspace:*
