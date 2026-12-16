@@ -176,7 +176,8 @@ export function useTMDBSeasonDetails(tvId: number | null, seasonNumber: number |
   return useQuery<TMDBSeasonDetails>({
     queryKey: ['tmdb', 'season', tvId, seasonNumber],
     queryFn: () => tmdb.getSeasonDetails(tvId!, seasonNumber!),
-    enabled: !!tvId && !!seasonNumber,
+    // Temporada 0 (especiais) é válida: não usar !!seasonNumber
+    enabled: !!tvId && seasonNumber != null,
     staleTime: 1000 * 60 * 60, // 1 hour
   });
 }
@@ -406,9 +407,25 @@ export function useSetEpisodesWatched() {
   return useSupabaseMutation<UserTitleRow, Vars, Ctx>(
     async ({ userId, titleId, season, episodes, watched, totalEpisodes }) => {
       const key = ['user-title', userId, titleId] as const;
-      // Usa o valor otimista do cache (já com a marcação) como base
-      const current = queryClient.getQueryData<UserTitleRow | null>(key);
-      const progress = current ? parseProgress(current.progress) : setEpisodes(parseProgress(null), season, episodes, watched);
+      // Usa o valor otimista do cache (já com a marcação) como base.
+      // Cache vazio (undefined) não quer dizer "sem progresso": busca a linha
+      // no banco, senão o upsert apagaria o progresso salvo.
+      let current = queryClient.getQueryData<UserTitleRow | null>(key);
+      let optimisticApplied = current !== undefined && current !== null;
+      if (current === undefined) {
+        const { data, error } = await supabase
+          .from('user_titles')
+          .select('*')
+          .eq('user_id', userId)
+          .eq('title_id', titleId)
+          .maybeSingle();
+        if (error) throw error;
+        current = data;
+        optimisticApplied = false;
+      }
+      const progress = optimisticApplied
+        ? parseProgress(current!.progress)
+        : setEpisodes(parseProgress(current?.progress ?? null), season, episodes, watched);
       const total = countWatched(progress);
       const done = !!totalEpisodes && total >= totalEpisodes;
       const status: UserTitleRow['status'] = done ? 'watched' : 'watching';
