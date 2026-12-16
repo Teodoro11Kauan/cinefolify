@@ -2,7 +2,7 @@
 # No painel da Netlify, configure as variáveis (Site settings → Environment variables):
 #   SUPABASE_URL, SUPABASE_ANON_KEY            (obrigatórias)
 #   TMDB_API_KEY  ou  EXPO_PUBLIC_TMDB_PROXY_URL (uma das duas)
-#   EXPO_PUBLIC_CONTACT_EMAIL                  (email de contato da política de privacidade)
+#   EXPO_PUBLIC_CONTACT_EMAIL                  (opcional: troca o email de contato da política)
 # O vite.config.ts aceita esses nomes e os prefixos VITE_ / EXPO_PUBLIC_.
 
 [build]

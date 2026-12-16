@@ -3,12 +3,11 @@
  * Escritos no markdown do app (ver markdown.ts). Ao mudar o conteúdo, atualize
  * LEGAL_UPDATED_AT.
  *
- * Antes de publicar: confirmar LEGAL_CONTACT_EMAIL (precisa ser um email que
- * alguém lê, é o canal da LGPD).
+ * LEGAL_CONTACT_EMAIL é o canal da LGPD: precisa ser um email que alguém lê.
  */
 
 export const LEGAL_UPDATED_AT = '16 de dezembro de 2026';
-export const LEGAL_CONTACT_EMAIL = process.env.EXPO_PUBLIC_CONTACT_EMAIL || 'contato@cinefolify.app';
+export const LEGAL_CONTACT_EMAIL = process.env.EXPO_PUBLIC_CONTACT_EMAIL || 'kauanteodorolucio19@gmail.com';
 
 export type LegalDoc = 'privacidade' | 'termos';
 
