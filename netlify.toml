@@ -1,7 +1,7 @@
 # Site do Cinefolify: a versão web do app desktop (apps/desktop, Vite).
 # No painel da Netlify, configure as variáveis (Site settings → Environment variables):
 #   SUPABASE_URL, SUPABASE_ANON_KEY            (obrigatórias)
-#   TMDB_API_KEY  ou  EXPO_PUBLIC_TMDB_PROXY_URL (uma das duas)
+#   EXPO_PUBLIC_TMDB_PROXY_URL                 (proxy do TMDB; não use TMDB_API_KEY no site)
 #   EXPO_PUBLIC_CONTACT_EMAIL                  (opcional: troca o email de contato da política)
 # O vite.config.ts aceita esses nomes e os prefixos VITE_ / EXPO_PUBLIC_.
 
@@ -12,6 +12,10 @@
 
 [build.environment]
   NODE_VERSION = "20"
+  # Estes valores vão para o navegador de propósito (a segurança vem do RLS do
+  # Supabase), então o scan de segredos da Netlify não deve barrá-los.
+  # TMDB_API_KEY fica de fora de propósito: se ela vazar para o site, o deploy falha.
+  SECRETS_SCAN_OMIT_KEYS = "SUPABASE_URL,SUPABASE_ANON_KEY,VITE_SUPABASE_URL,VITE_SUPABASE_ANON_KEY,EXPO_PUBLIC_SUPABASE_URL,EXPO_PUBLIC_SUPABASE_ANON_KEY,EXPO_PUBLIC_TMDB_PROXY_URL,VITE_TMDB_PROXY_URL,EXPO_PUBLIC_CONTACT_EMAIL"
 
 # Arquivos com hash no nome nunca mudam: cache longo
 [[headers]]
