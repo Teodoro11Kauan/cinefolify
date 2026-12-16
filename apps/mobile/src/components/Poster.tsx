@@ -1,9 +1,13 @@
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { tmdb } from '@cinefolify/api/tmdb-client';
 import { cn } from '@cinefolify/core/utils';
 import { Text, useThemeColors } from '@cinefolify/ui';
+
+// Inversão inteligente de cores do iOS não deve inverter pôsteres. Só no iOS:
+// no navegador o expo-image repassaria a prop para o <img> e o React reclama.
+const IOS_KEEP_COLORS = Platform.OS === 'ios' ? { accessibilityIgnoresInvertColors: true } : {};
 
 type PosterSize = 'xs' | 'sm' | 'md' | 'lg';
 
@@ -54,7 +58,7 @@ export function Poster({
           transition={180}
           cachePolicy="memory-disk"
           recyclingKey={uri}
-          accessibilityIgnoresInvertColors
+          {...IOS_KEEP_COLORS}
         />
       ) : (
         <View className="flex-1 items-center justify-center gap-1 p-1.5">
@@ -76,7 +80,7 @@ export function Backdrop({ path, className, height = 340 }: { path: string | nul
   return (
     <View className={cn('absolute inset-x-0 top-0 bg-[#373F51]', className)} style={{ height }}>
       {uri ? (
-        <Image source={{ uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={250} cachePolicy="memory-disk" accessibilityIgnoresInvertColors />
+        <Image source={{ uri }} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={250} cachePolicy="memory-disk" {...IOS_KEEP_COLORS} />
       ) : null}
     </View>
   );
