@@ -95,7 +95,7 @@ tags: [cinefolify, todo, backlog, sprint]
 ### Perfil & Seguir
 - [x] 🟢 Perfil público (`/u/:username`): avatar, bio, contagens, abas Reviews/Teorias/Estante (adiantado na Sprint 1)
 - [x] 🟢 Editar perfil + upload de avatar (bucket `avatars`)
-- [x] 🟢 Seguir/deixar de seguir + listas de seguidores/seguindo
+- [x] 🟢 Seguir/deixar de seguir + listas de seguidores/seguindo, com busca por nome ou @usuário
 - [ ] ⚪ Capa e links no perfil
 - [ ] ⚪ Perfil privado (aprovar seguidores)
 
@@ -105,7 +105,7 @@ tags: [cinefolify, todo, backlog, sprint]
 - [x] 🟢 Paginação por cursor (scroll infinito)
 - [x] 🟢 Puxar para atualizar
 - [x] 🟢 Estado vazio
-- [ ] ⚪ Sugestões de quem seguir
+- [x] 🟢 Sugestões de quem seguir (quem segue você, amigos de amigos, contas novas)
 - [ ] ⚪ Realtime: novos posts sem atualizar
 
 ### Notificações
@@ -116,7 +116,7 @@ tags: [cinefolify, todo, backlog, sprint]
 - [ ] ⚪ Push (Expo Push + Edge Function) — *opcional v1.1*
 
 ### Busca Global
-- [ ] 🟡 Títulos prontos; falta Usuários + Reviews + Teorias
+- [ ] 🟡 Títulos e pessoas prontos; falta Reviews + Teorias
 - [x] 🟢 Buscas recentes + em alta
 - [ ] ⚪ Filtros avançados na busca (tipo já existe; gênero, ano, nota)
 

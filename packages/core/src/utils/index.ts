@@ -205,6 +205,7 @@ export async function retry<T>(
 
 export * from './progress';
 export * from './spoiler';
+export * from './people';
 export * from './markdown';
 export * from './lists';
 export * from './validation';

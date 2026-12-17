@@ -1,50 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@cinefolify/api/supabase-client';
 import { tmdb } from '@cinefolify/api/tmdb-client';
-import type { Json, Tables, TablesInsert } from '@cinefolify/core/db.types';
+import type { Json } from '@cinefolify/core/db.types';
 import type { ListExport, ListExportItem } from '../utils/lists';
-import { useSupabaseMutation } from './base';
 import { tmdbToTitleRow } from './titles';
-
-export type UserTitleInput = {
-  userId: string;
-  titleId: number;
-  status: Tables<'user_titles'>['status'];
-  rating_overall?: number | null;
-  rating_criteria?: Json | null;
-  notes?: string | null;
-  progress?: Json | null;
-  started_at?: string | null;
-  finished_at?: string | null;
-};
-
-/**
- * Cria ou atualiza a entrada do título na lista (status, nota, critérios,
- * notas privadas). Campos ausentes não são tocados.
- */
-export function useUpsertUserTitle() {
-  const qc = useQueryClient();
-  return useSupabaseMutation<Tables<'user_titles'>, UserTitleInput>(
-    async ({ userId, titleId, ...fields }) => {
-      const row: TablesInsert<'user_titles'> = { user_id: userId, title_id: titleId, status: fields.status };
-      for (const k of ['rating_overall', 'rating_criteria', 'notes', 'progress', 'started_at', 'finished_at'] as const) {
-        if (fields[k] !== undefined) (row as Record<string, unknown>)[k] = fields[k];
-      }
-      // Marcou como assistido agora: registra a data se ainda não tinha
-      if (fields.status === 'watched' && fields.finished_at === undefined) {
-        const current = qc.getQueryData<Tables<'user_titles'> | null>(['user-title', userId, titleId]);
-        if (!current?.finished_at) row.finished_at = new Date().toISOString();
-      }
-      return supabase.from('user_titles').upsert(row, { onConflict: 'user_id,title_id' }).select().single();
-    },
-    {
-      onSuccess: (row) => {
-        qc.setQueryData(['user-title', row.user_id, row.title_id], row);
-        qc.invalidateQueries({ queryKey: ['user-titles'] });
-      },
-    }
-  );
-}
 
 // ----------------------------------------------------------------------------
 // Import de listas (JSON exportado pelo app)

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { Search, Users } from 'lucide-react';
+import { Search, UserPlus, Users } from 'lucide-react';
 import { format } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
 import { useFeed, useTMDBTrending, useUserTitles, type FeedScope } from '@cinefolify/core/hooks';
@@ -9,6 +9,7 @@ import { entryProgress, titleRouteId, type ListEntry } from '@cinefolify/core/ut
 import { FeedCard } from '@/components/cards';
 import { Page, PageHeader, SectionTitle } from '@/components/layout';
 import { Poster } from '@/components/media';
+import { WhoToFollow } from '@/components/people';
 import { Button, EmptyState, ErrorNote, ProgressBar, Segmented, Skeleton, Spinner } from '@/components/ui';
 import { useMotionPresets } from '@/lib/motion';
 import { displayNameOf, useMe } from '@/lib/session';
@@ -98,11 +99,13 @@ export default function FeedPage() {
                 art={<Users className="h-6 w-6 text-secondary" aria-hidden />}
                 action={
                   <>
-                    <Button onClick={() => setScope('everyone')}>Ver a comunidade</Button>
-                    <Link to="/search" className="btn-secondary h-10 px-4 text-body-sm">
-                      <Search className="h-4 w-4" aria-hidden />
-                      Buscar um título
+                    <Link to="/search?tipo=people" className="btn-primary h-10 px-4 text-body-sm">
+                      <UserPlus className="h-4 w-4" aria-hidden />
+                      Encontrar pessoas
                     </Link>
+                    <Button variant="secondary" onClick={() => setScope('everyone')}>
+                      Ver a comunidade
+                    </Button>
                   </>
                 }
               >
@@ -152,6 +155,7 @@ export default function FeedPage() {
         <motion.aside {...aside} className="hidden space-y-10 xl:block">
           <div className="sticky top-10 space-y-10">
             <ContinueWatching userId={userId} />
+            <WhoToFollow />
             <Trending />
           </div>
         </motion.aside>

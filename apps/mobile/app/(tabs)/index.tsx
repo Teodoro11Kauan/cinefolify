@@ -101,12 +101,12 @@ export default function FeedScreen() {
       <Image source={mascot} style={{ width: 96, height: 90 }} resizeMode="contain" accessible={false} />
       <Text className="text-center text-heading-sm">Por aqui ainda está calmo.</Text>
       <Text className="text-center text-body-sm text-fg-muted">
-        Quando quem você segue publicar reviews e teorias, elas aparecem aqui. Enquanto isso, veja o que a comunidade anda dizendo.
+        Quando quem você segue publicar reviews e teorias, elas aparecem aqui. Encontre seus amigos pelo nome ou pelo @usuário.
       </Text>
       <View className="mt-3 w-full gap-2">
-        <Button onPress={() => setScope('everyone')}>Ver publicações de todo mundo</Button>
-        <Button variant="ghost" onPress={() => router.push('/search' as Href)}>
-          Buscar um título
+        <Button onPress={() => router.push(`/search?tipo=people&t=${Date.now()}` as Href)}>Encontrar pessoas</Button>
+        <Button variant="ghost" onPress={() => setScope('everyone')}>
+          Ver publicações de todo mundo
         </Button>
       </View>
     </View>

@@ -60,10 +60,10 @@ export function Seasons({
 
   const mark = (seasonNumber: number, episodes: number[], watched: boolean) => {
     if (!canEdit || !episodes.length) return;
-    setEpisodes.mutate(
-      { userId: userId!, titleId: titleId!, season: seasonNumber, episodes, watched, totalEpisodes },
-      { onError: (e) => toast({ type: 'error', title: 'Não deu para marcar', description: e.message }) }
-    );
+    // mutateAsync: com cliques seguidos, o onError do mutate só avisa sobre o último
+    setEpisodes
+      .mutateAsync({ userId: userId!, titleId: titleId!, season: seasonNumber, episodes, watched, totalEpisodes })
+      .catch((e: Error) => toast({ type: 'error', title: 'Não deu para marcar', description: e.message }));
   };
 
   if (!real.length) return null;
@@ -96,7 +96,6 @@ export function Seasons({
           <Button
             onClick={() => mark(next.season, [next.episode], true)}
             disabled={!canEdit || (nextEp ? isFuture(nextEp.air_date) : false)}
-            loading={setEpisodes.isPending}
             icon={<Check className="h-4 w-4" />}
           >
             Marcar como visto

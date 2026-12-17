@@ -206,6 +206,7 @@ export interface TMDBMovieDetails extends TMDBMovie {
 export interface TMDBTVDetails extends TMDBTV {
   number_of_seasons: number;
   number_of_episodes: number;
+  last_episode_to_air?: { season_number: number; episode_number: number } | null;
   episode_run_time: number[];
   status: string;
   tagline: string | null;

@@ -31,6 +31,7 @@ import {
 } from '@cinefolify/core/utils';
 import { Avatar, Button, Input, Modal, Segmented, Skeleton, Text, formatRating, useThemeColors, useToast } from '@cinefolify/ui';
 import { ContentCard, fromReview, fromTheory } from './ContentCard';
+import { PeopleList } from './People';
 import { EmptyState, Enter } from './bits';
 import { Poster } from './Poster';
 import { pickAvatarImage } from '../lib/native';
@@ -301,11 +302,10 @@ function ShelfStat({ label, value }: { label: string; value: string }) {
 
 /** Lista de seguidores/seguindo numa folha. */
 function PeopleSheet({ userId, kind, onClose }: { userId: string; kind: 'followers' | 'following' | null; onClose: () => void }) {
-  const router = useRouter();
   const followers = useFollowers(kind === 'followers' ? userId : null);
   const following = useFollowing(kind === 'following' ? userId : null);
   const query = kind === 'followers' ? followers : following;
-  const people = (query.data ?? []).map((f) => (kind === 'followers' ? f.follower : f.following)).filter(Boolean);
+  const people = (query.data ?? []).flatMap((f) => (kind === 'followers' ? f.follower : f.following) ?? []);
   return (
     <Modal visible={!!kind} onClose={onClose} title={kind === 'followers' ? 'Seguidores' : 'Seguindo'}>
       {query.isLoading ? (
@@ -316,25 +316,7 @@ function PeopleSheet({ userId, kind, onClose }: { userId: string; kind: 'followe
       ) : !people.length ? (
         <Text className="py-6 text-center text-body-sm text-fg-muted">{kind === 'followers' ? 'Ninguém segue ainda.' : 'Não segue ninguém ainda.'}</Text>
       ) : (
-        <View className="gap-1">
-          {people.map((p) => (
-            <Pressable
-              key={p!.id}
-              onPress={() => {
-                onClose();
-                router.push(`/u/${p!.username}` as Href);
-              }}
-              className="flex-row items-center gap-3 rounded-xl px-1 py-2 active:bg-bg-subtle"
-              accessibilityRole="link"
-            >
-              <Avatar source={p!.avatar_url ? { uri: p!.avatar_url } : undefined} fallback={p!.display_name || p!.username} size="md" />
-              <View className="flex-1">
-                <Text className="text-body-md font-semibold">{p!.display_name || p!.username}</Text>
-                <Text className="text-caption text-fg-muted">@{p!.username}</Text>
-              </View>
-            </Pressable>
-          ))}
-        </View>
+        <PeopleList people={people} onOpen={onClose} />
       )}
     </Modal>
   );

@@ -2,16 +2,18 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { Clock, Film, Search as SearchIcon, Star, Tv, X } from 'lucide-react';
-import { useDebounce, useRecentSearches, useTMDBMultiSearch, useTMDBTrending, type TMDBMedia } from '@cinefolify/core/hooks';
+import { useDebounce, usePeopleSearch, useRecentSearches, useTMDBMultiSearch, useTMDBTrending, type TMDBMedia } from '@cinefolify/core/hooks';
 import { titleRouteId } from '@cinefolify/core/utils';
 import { Page, SectionTitle } from '@/components/layout';
 import { Poster } from '@/components/media';
+import { PeopleList, PeopleResults } from '@/components/people';
 import { Badge, ErrorNote, Kbd, Segmented, Skeleton, Spinner } from '@/components/ui';
 import { useMotionPresets } from '@/lib/motion';
+import { useMe } from '@/lib/session';
 import { FOCUS_SEARCH_EVENT } from '@/lib/shortcuts';
 import { backdrop, cn, formatScore, yearOf } from '@/lib/utils';
 
-type Filter = 'all' | 'movie' | 'tv';
+type Filter = 'all' | 'movie' | 'tv' | 'people';
 
 const nameOf = (m: TMDBMedia) => m.title ?? m.name ?? 'Sem título';
 const routeOf = (m: TMDBMedia) => `/title/${titleRouteId(m.media_type as 'movie' | 'tv', m.id)}`;
@@ -21,8 +23,11 @@ export default function SearchPage() {
   const [query, setQuery] = useState(params.get('q') ?? '');
   const [filter, setFilter] = useState<Filter>((params.get('tipo') as Filter) || 'all');
   const debounced = useDebounce(query.trim(), 350);
-  const search = useTMDBMultiSearch(debounced);
-  const trending = useTMDBTrending(filter === 'all' ? 'all' : filter, 'week');
+  const { userId } = useMe();
+  const onlyPeople = filter === 'people';
+  const search = useTMDBMultiSearch(onlyPeople ? '' : debounced);
+  const people = usePeopleSearch(onlyPeople || filter === 'all' ? debounced : '', userId);
+  const trending = useTMDBTrending(filter === 'movie' || filter === 'tv' ? filter : 'all', 'week');
   const recents = useRecentSearches(8);
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
@@ -52,7 +57,7 @@ export default function SearchPage() {
   );
   // /trending/movie e /trending/tv podem vir sem media_type: completa pelo filtro
   const trendingItems = (trending.data?.results ?? [])
-    .map((m) => (m.media_type ? m : { ...m, media_type: filter === 'all' ? 'movie' : filter } as TMDBMedia))
+    .map((m) => (m.media_type ? m : { ...m, media_type: filter === 'tv' ? 'tv' : 'movie' } as TMDBMedia))
     .filter((m) => m.media_type === 'movie' || m.media_type === 'tv')
     .slice(0, 10);
 
@@ -62,13 +67,21 @@ export default function SearchPage() {
   };
 
   const searching = debounced.length >= 2;
+  const found = onlyPeople || filter === 'all' ? people.data ?? [] : [];
+  const count = (onlyPeople ? 0 : results.length) + found.length;
+  const loading = search.isLoading || people.isLoading;
+
+  const openFirst = () => {
+    if (!onlyPeople && results[0]) open(results[0]);
+    else if (found[0]) navigate(`/u/${found[0].username}`);
+  };
 
   return (
     <Page wide>
       <motion.div {...headline} className="max-w-3xl">
         <p className="overline mb-4">Buscar</p>
         <label htmlFor="search-input" className="sr-only">
-          Buscar filmes e séries
+          Buscar filmes, séries e pessoas
         </label>
         <div className="relative">
           <SearchIcon className="pointer-events-none absolute left-0 top-1/2 h-7 w-7 -translate-y-1/2 text-fg-subtle" aria-hidden />
@@ -80,15 +93,15 @@ export default function SearchPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && results[0]) open(results[0]);
+              if (e.key === 'Enter') openFirst();
               if (e.key === 'Escape') setQuery('');
             }}
-            placeholder="Um filme, uma série…"
+            placeholder={onlyPeople ? 'Nome ou @usuário…' : 'Filme, série ou pessoa…'}
             autoComplete="off"
             className="w-full border-0 border-b-2 border-border bg-transparent py-3 pl-11 pr-24 font-display text-display-md font-bold text-fg placeholder:font-normal placeholder:text-fg-subtle focus:border-accent-text focus:outline-none"
           />
           <span className="absolute right-0 top-1/2 flex -translate-y-1/2 items-center gap-2">
-            {search.isFetching && searching && <Spinner label="Buscando" />}
+            {(search.isFetching || people.isFetching) && searching && <Spinner label="Buscando" />}
             {query ? (
               <button type="button" onClick={() => setQuery('')} aria-label="Limpar busca" className="rounded-lg p-1.5 text-fg-muted hover:bg-subtle hover:text-fg">
                 <X className="h-5 w-5" />
@@ -107,30 +120,50 @@ export default function SearchPage() {
               { value: 'all', label: 'Tudo' },
               { value: 'movie', label: 'Filmes' },
               { value: 'tv', label: 'Séries' },
+              { value: 'people', label: 'Pessoas' },
             ]}
           />
-          {searching && !search.isLoading && (
+          {searching && !loading && (
             <span className="text-body-sm text-fg-muted" aria-live="polite">
-              {results.length} {results.length === 1 ? 'resultado' : 'resultados'}
+              {count} {count === 1 ? 'resultado' : 'resultados'}
             </span>
           )}
         </div>
       </motion.div>
 
       <div className="mt-12">
-        {searching ? (
-          search.isLoading ? (
+        {onlyPeople ? (
+          <PeopleResults searching={searching} query={people} term={debounced} />
+        ) : searching ? (
+          loading ? (
             <ResultsSkeleton />
           ) : search.error ? (
             <ErrorNote error={search.error} onRetry={() => search.refetch()} />
-          ) : results.length === 0 ? (
+          ) : count === 0 ? (
             <div className="max-w-md">
               <h2 className="text-heading-md text-fg">Nada com “{debounced}”</h2>
-              <p className="mt-2 text-body-sm text-fg-muted">Confira a grafia ou tente o nome original. Busca por pessoas ainda não existe.</p>
+              <p className="mt-2 text-body-sm text-fg-muted">Confira a grafia ou tente o nome original.</p>
             </div>
           ) : (
             <>
-              <Featured media={results[0]} onOpen={() => open(results[0])} />
+              {found.length > 0 && (
+                <section aria-labelledby="people-heading" className="mb-10 max-w-2xl">
+                  <SectionTitle
+                    id="people-heading"
+                    aside={
+                      found.length > 3 && (
+                        <button type="button" onClick={() => setFilter('people')} className="text-caption text-fg-muted underline-offset-4 hover:text-fg hover:underline">
+                          Ver todas
+                        </button>
+                      )
+                    }
+                  >
+                    Pessoas
+                  </SectionTitle>
+                  <PeopleList people={found.slice(0, 3)} />
+                </section>
+              )}
+              {results[0] && <Featured media={results[0]} onOpen={() => open(results[0])} />}
               {results.length > 1 && (
                 <motion.ul variants={list} initial="hidden" animate="show" className="mt-10 grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
                   {results.slice(1).map((m) => (

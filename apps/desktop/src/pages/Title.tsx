@@ -14,7 +14,7 @@ import {
   type TMDBMovieDetails,
   type TMDBTVDetails,
 } from '@cinefolify/core/hooks';
-import { parseCriteriaScores, parseTitleRouteId, STATUS_LABEL, titleRouteId } from '@cinefolify/core/utils';
+import { airedEpisodes, parseCriteriaScores, parseTitleRouteId, STATUS_LABEL, titleRouteId } from '@cinefolify/core/utils';
 import { useToast } from '@cinefolify/ui';
 import { ReviewItem, TheoryItem } from '@/components/cards';
 import { ConfirmDialog } from '@/components/Dialog';
@@ -78,6 +78,8 @@ function TitleView({ type, tmdbId }: { type: 'movie' | 'tv'; tmdbId: number }) {
   const routeId = titleRouteId(type, tmdbId);
   const titleRef = { id: titleId, tmdb_id: tmdbId, title: name, poster_path: details?.poster_path ?? row?.poster_path ?? null, type };
   const seasonOptions = useMemo(() => (tv?.seasons ?? []).filter((s) => s.season_number > 0), [tv?.seasons]);
+
+  const aired = useMemo(() => (tv?.seasons ? airedEpisodes(tv.seasons, tv.last_episode_to_air) : undefined), [tv]);
 
   if (loading) return <TitleSkeleton />;
   if (error) {
@@ -385,6 +387,7 @@ function TitleView({ type, tmdbId }: { type: 'movie' | 'tv'; tmdbId: number }) {
           titleId={titleId}
           titleName={name}
           entry={entry}
+          airedEpisodes={aired}
         />
       )}
 

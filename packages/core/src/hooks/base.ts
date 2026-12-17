@@ -34,6 +34,26 @@ export function useSupabaseMutation<T, TVariables, TContext = unknown>(
   });
 }
 
+/**
+ * Desiste depois de `ms`: sem isso, uma conexão que morre no meio deixa o
+ * botão girando para sempre (e segura a fila de gravações).
+ */
+export async function withTimeout<T>(run: (signal: AbortSignal) => PromiseLike<T>, ms = 20000): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error('A conexão demorou demais para responder. Tente de novo.'));
+      controller.abort();
+    }, ms);
+  });
+  try {
+    return await Promise.race([run(controller.signal), expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** UUID que nunca existe: filtra embeds de "meus likes" quando ninguém está logado. */
 export const NIL_UUID = '00000000-0000-0000-0000-000000000000';
 
