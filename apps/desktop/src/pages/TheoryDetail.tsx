@@ -22,8 +22,10 @@ import { useDeleteTheory, useTheory, useUpdateTheory, useUpdateTheoryCanvas, typ
 import type { Json } from '@cinefolify/core/db.types';
 import { titleRouteId } from '@cinefolify/core/utils';
 import { useToast } from '@cinefolify/ui';
+import { episodeTag, SpoilerGate, useSpoilerCover } from '@/components/cards';
 import { Comments } from '@/components/Comments';
 import { ConfirmDialog, Dialog } from '@/components/Dialog';
+import { EpisodeScopeField, type EpisodeScope } from '@/components/EpisodeScope';
 import { Page } from '@/components/layout';
 import { Markdown } from '@/components/Markdown';
 import { MarkdownEditor } from '@/components/MarkdownEditor';
@@ -79,6 +81,12 @@ function TheoryView({ theory, isOwner }: { theory: TheoryDetail; isOwner: boolea
   const t = theory.titles;
   const isCanvas = theory.type === 'canvas';
   const author = displayNameOf(theory.user);
+  const tag = episodeTag(theory.season_number, theory.episode_number);
+  const cover = useSpoilerCover(
+    theory.id,
+    { kind: 'theory', titleId: theory.title_id, titleType: t?.type, season: theory.season_number, episode: theory.episode_number },
+    theory.user_id
+  );
 
   const [editOpen, setEditOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -193,8 +201,9 @@ function TheoryView({ theory, isOwner }: { theory: TheoryDetail; isOwner: boolea
                 </Link>
               </>
             )}
+            {tag && <span className="normal-case tracking-normal">· até {tag}</span>}
           </p>
-          <h1 className="mt-2 text-display-md font-bold text-fg">“{theory.name}”</h1>
+          <h1 className="mt-2 text-display-md font-bold text-fg">{cover.covered ? 'Teoria com spoiler' : `“${theory.name}”`}</h1>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <Link to={theory.user?.username ? `/u/${theory.user.username}` : '#'} className="flex items-center gap-2">
               <UserAvatar src={theory.user?.avatar_url} name={author} size={30} />
@@ -210,21 +219,23 @@ function TheoryView({ theory, isOwner }: { theory: TheoryDetail; isOwner: boolea
 
         <div className="flex flex-wrap items-center gap-1">
           <LikeButton target="theory" id={theory.id} liked={theory.user_like} count={Number(theory.likes_count ?? 0)} />
-          {t && (
+          {t && !cover.covered && (
             <ShareButton
-              data={{ kind: 'theory', titleName: t.title, type: t.type, tmdbId: t.tmdb_id, author: theory.user?.username, name: theory.name, body: theory.markdown_content }}
+              data={{ kind: 'theory', titleName: t.title, type: t.type, tmdbId: t.tmdb_id, author: theory.user?.username, name: theory.name, body: theory.markdown_content, season: theory.season_number, episode: theory.episode_number }}
             />
           )}
-          <Menu
-            label="Exportar"
-            items={exportItems}
-            trigger={({ open, toggle, id }) => (
-              <Button variant="ghost" size="sm" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} icon={<Download className="h-4 w-4" />}>
-                Exportar
-                <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-180')} aria-hidden />
-              </Button>
-            )}
-          />
+          {!cover.covered && (
+            <Menu
+              label="Exportar"
+              items={exportItems}
+              trigger={({ open, toggle, id }) => (
+                <Button variant="ghost" size="sm" onClick={toggle} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} icon={<Download className="h-4 w-4" />}>
+                  Exportar
+                  <ChevronDown className={cn('h-3.5 w-3.5 transition-transform', open && 'rotate-180')} aria-hidden />
+                </Button>
+              )}
+            />
+          )}
           {isOwner && (
             <>
               <Button variant="ghost" size="sm" onClick={() => setEditOpen(true)} icon={<Pencil className="h-4 w-4" />}>
@@ -237,7 +248,14 @@ function TheoryView({ theory, isOwner }: { theory: TheoryDetail; isOwner: boolea
       </motion.header>
 
       <div className="mt-10">
-        {isCanvas ? (
+        {cover.covered ? (
+          // Sem children: o blur do SpoilerGate prenderia a tela cheia do quadro
+          <div className="max-w-3xl">
+            <SpoilerGate id={theory.id} active message={cover.message}>
+              {null}
+            </SpoilerGate>
+          </div>
+        ) : isCanvas ? (
           // Mesma árvore nos dois modos: trocar só as classes não remonta o tldraw
           <div className={cn(expanded ? 'fixed inset-0 z-modal flex flex-col bg-bg' : 'space-y-3')}>
             <div className={cn('flex items-center justify-between gap-3', expanded && 'border-b border-border px-4 py-2')}>
@@ -307,7 +325,11 @@ function TheoryView({ theory, isOwner }: { theory: TheoryDetail; isOwner: boolea
       </div>
 
       <div id="comentarios" className="mt-14 max-w-3xl scroll-mt-8 border-t border-border pt-10">
-        <Comments parent={{ kind: 'theory', id: theory.id }} ownerId={theory.user_id} />
+        {cover.covered ? (
+          <p className="text-body-sm text-fg-muted">Os comentários aparecem junto com a teoria.</p>
+        ) : (
+          <Comments parent={{ kind: 'theory', id: theory.id }} ownerId={theory.user_id} />
+        )}
       </div>
 
       {isOwner && <EditDetailsDialog open={editOpen} onClose={() => setEditOpen(false)} theory={theory} />}
@@ -446,20 +468,22 @@ function EditDetailsDialog({ open, onClose, theory }: { open: boolean; onClose: 
   const { toast } = useToast();
   const [name, setName] = useState(theory.name);
   const [visibility, setVisibility] = useState<Visibility>(theory.visibility);
+  const [scope, setScope] = useState<EpisodeScope>({ season: theory.season_number, episode: theory.episode_number });
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setName(theory.name);
       setVisibility(theory.visibility);
+      setScope({ season: theory.season_number, episode: theory.episode_number });
       setError(null);
     }
-  }, [open, theory.name, theory.visibility]);
+  }, [open, theory.name, theory.visibility, theory.season_number, theory.episode_number]);
 
   const save = () => {
     if (name.trim().length < 3) return setError('Dê um nome com pelo menos 3 letras.');
     update.mutate(
-      { id: theory.id, name: name.trim(), visibility },
+      { id: theory.id, name: name.trim(), visibility, season_number: scope.season, episode_number: scope.episode },
       {
         onSuccess: () => {
           toast({ type: 'success', title: 'Teoria atualizada' });
@@ -490,6 +514,7 @@ function EditDetailsDialog({ open, onClose, theory }: { open: boolean; onClose: 
         <Field label="Nome" htmlFor="theory-edit-name" error={error}>
           <Input id="theory-edit-name" value={name} onChange={(e) => setName(e.target.value.slice(0, 120))} invalid={!!error} data-autofocus />
         </Field>
+        {theory.titles && <EpisodeScopeField type={theory.titles.type} tmdbId={theory.titles.tmdb_id} value={scope} onChange={setScope} />}
         <Field label="Quem pode ver">
           <VisibilityPicker value={visibility} onChange={setVisibility} />
         </Field>

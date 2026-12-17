@@ -175,17 +175,17 @@ function renderInline(nodes: MdInline[], ctx: Ctx): ReactNode[] {
   });
 }
 
-/** Bloco "Tem spoiler. Toque para ler." usado quando a review inteira é marcada. */
-export function SpoilerGate({ children, hidden, onReveal }: { children: ReactNode; hidden: boolean; onReveal: () => void }) {
+/** Aviso no lugar do texto: review marcada com spoiler ou conteúdo à frente do que a pessoa já viu. */
+export function SpoilerGate({ children, hidden, message, onReveal }: { children?: ReactNode; hidden: boolean; message?: string | null; onReveal: () => void }) {
   if (!hidden) return <>{children}</>;
   return (
     <Pressable
       onPress={onReveal}
       className="rounded-xl border border-dashed border-warning bg-warning-light px-4 py-3 active:opacity-70"
       accessibilityRole="button"
-      accessibilityLabel="Review com spoiler. Toque para ler."
+      accessibilityLabel={`${message ?? 'Tem spoiler aqui.'} Toque para ler mesmo assim.`}
     >
-      <Text className="text-body-sm font-semibold">Tem spoiler aqui.</Text>
+      <Text className="text-body-sm font-semibold">{message ?? 'Tem spoiler aqui.'}</Text>
       <Text className="text-caption text-fg-muted">Toque para ler mesmo assim.</Text>
     </Pressable>
   );

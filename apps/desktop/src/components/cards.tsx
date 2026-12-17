@@ -1,12 +1,12 @@
-import { useState, type ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import { EyeOff, FileText, MessageCircle, Pencil, PenTool, Trash2 } from 'lucide-react';
-import type { FeedItem, ProfileSummary } from '@cinefolify/core/hooks';
-import { markdownExcerpt, parseCriteriaScores, titleRouteId } from '@cinefolify/core/utils';
+import { useSpoilerCheck, useSpoilerReveal, type FeedItem, type ProfileSummary } from '@cinefolify/core/hooks';
+import { episodeLabel, markdownExcerpt, parseCriteriaScores, titleRouteId, type SpoilerTarget } from '@cinefolify/core/utils';
 import { cn, relative, type Visibility } from '@/lib/utils';
 import { springs } from '@/lib/motion';
-import { displayNameOf } from '@/lib/session';
+import { displayNameOf, useMe } from '@/lib/session';
 import { Poster, UserAvatar } from './media';
 import { ScoreBadge, CriteriaBreakdown } from './Rating';
 import { LikeButton, ShareButton, VisibilityBadge } from './social';
@@ -15,14 +15,23 @@ import { IconButton } from './ui';
 
 type TitleRef = { id?: number | null; tmdb_id: number; title: string; poster_path?: string | null; type: 'movie' | 'tv' } | null;
 
-export function episodeTag(season?: number | null, episode?: number | null) {
-  if (!season) return null;
-  return `T${season}${episode ? `E${episode}` : ''}`;
+export const episodeTag = episodeLabel;
+
+/** Compara uma teoria/review com o progresso de quem lê. `covered` = esconder agora. */
+export function useSpoilerCover(id: string, target: Omit<SpoilerTarget, 'isOwner'>, authorId: string) {
+  const { userId } = useMe();
+  const check = useSpoilerCheck(userId)({ ...target, isOwner: authorId === userId });
+  const [revealed] = useSpoilerReveal(id);
+  return { ...check, covered: check.hidden && !revealed };
 }
 
-/** Cobre o conteúdo marcado como spoiler até a pessoa pedir. */
-export function SpoilerGate({ active, children, compact }: { active: boolean; children: ReactNode; compact?: boolean }) {
-  const [open, setOpen] = useState(false);
+/**
+ * Cobre o conteúdo com spoiler até a pessoa pedir. Com `id`, a escolha vale
+ * em todas as telas até fechar o app.
+ */
+export function SpoilerGate({ id, active, message, children, compact }: { id?: string; active: boolean; message?: string | null; children: ReactNode; compact?: boolean }) {
+  const ownId = useId();
+  const [open, reveal] = useSpoilerReveal(id ?? ownId);
   const reduced = useReducedMotion();
   if (!active || open) {
     return (
@@ -34,7 +43,7 @@ export function SpoilerGate({ active, children, compact }: { active: boolean; ch
   return (
     <button
       type="button"
-      onClick={() => setOpen(true)}
+      onClick={reveal}
       className={cn(
         'flex w-full items-center gap-3 rounded-xl border border-dashed border-border-strong bg-subtle text-left transition-colors hover:border-accent',
         compact ? 'px-3 py-2.5' : 'px-4 py-4'
@@ -42,7 +51,7 @@ export function SpoilerGate({ active, children, compact }: { active: boolean; ch
     >
       <EyeOff className="h-4 w-4 shrink-0 text-fg-muted" aria-hidden />
       <span className="text-body-sm text-fg">
-        Tem spoiler aqui. <span className="font-semibold underline decoration-accent decoration-2 underline-offset-4">Mostrar mesmo assim</span>
+        {message ?? 'Tem spoiler aqui.'} <span className="font-semibold underline decoration-accent decoration-2 underline-offset-4">Mostrar mesmo assim</span>
       </span>
     </button>
   );
@@ -108,6 +117,7 @@ function FeedReview({ item }: { item: FeedItem }) {
   const href = `/review/${item.id}`;
   const tag = episodeTag(item.season_number, item.episode_number);
   const excerpt = markdownExcerpt(item.content, 320);
+  const cover = useSpoilerCover(item.id, { kind: 'review', titleId: item.title_id, titleType: t?.type, season: item.season_number, episode: item.episode_number }, item.user_id);
   return (
     <article className="group rounded-2xl border border-border bg-bg-elevated p-5 shadow-soft transition-shadow hover:shadow-medium">
       <div className="flex items-start justify-between gap-4">
@@ -128,7 +138,7 @@ function FeedReview({ item }: { item: FeedItem }) {
             </h3>
           </Link>
           <div className="mt-2">
-            <SpoilerGate active={!!item.spoilers} compact>
+            <SpoilerGate id={item.id} active={!!item.spoilers || cover.hidden} message={cover.message} compact>
               <Link to={href} className="block text-body-sm leading-relaxed text-fg-muted">
                 {excerpt || 'Sem texto, só a nota.'}
               </Link>
@@ -139,7 +149,7 @@ function FeedReview({ item }: { item: FeedItem }) {
       <footer className="-ml-2 mt-4 flex items-center gap-1">
         <LikeButton target="review" id={item.id} liked={item.user_like} count={Number(item.likes_count ?? 0)} />
         <CommentsLink to={`${href}#comentarios`} count={Number(item.comments_count ?? 0)} />
-        {t && (
+        {t && !cover.covered && (
           <ShareButton
             compact
             data={{
@@ -169,30 +179,37 @@ function FeedTheory({ item }: { item: FeedItem }) {
   const isCanvas = item.theory_type === 'canvas';
   const Icon = isCanvas ? PenTool : FileText;
   const excerpt = isCanvas ? '' : markdownExcerpt(item.markdown_content, 280);
+  const tag = episodeTag(item.season_number, item.episode_number);
+  const cover = useSpoilerCover(item.id, { kind: 'theory', titleId: item.title_id, titleType: t?.type, season: item.season_number, episode: item.episode_number }, item.user_id);
   return (
     <article className="group relative overflow-hidden rounded-2xl border border-border bg-bg-elevated p-5 pl-7 shadow-soft transition-shadow hover:shadow-medium">
       <span className="absolute inset-y-0 left-0 w-1.5 bg-secondary" aria-hidden />
       <AuthorLine user={item.user} createdAt={item.created_at} visibility={item.visibility} verb="lançou uma teoria" />
-      <Link to={href} className="mt-4 block">
-        <p className="overline flex items-center gap-1.5 text-secondary-text">
-          <Icon className="h-3.5 w-3.5" aria-hidden />
-          {isCanvas ? 'Teoria em quadro' : 'Teoria'}
-          {t && <span className="normal-case tracking-normal text-fg-muted">· {t.title}</span>}
-        </p>
-        <h3 className="mt-1.5 text-heading-md text-fg group-hover:text-accent-text">“{item.name ?? 'Sem nome'}”</h3>
-        {excerpt ? (
-          <p className="mt-2 text-body-sm leading-relaxed text-fg-muted">{excerpt}</p>
-        ) : isCanvas ? (
-          <p className="mt-2 text-body-sm text-fg-muted">Um quadro com ligações e anotações. Abra para ver.</p>
-        ) : null}
-      </Link>
+      <p className="overline mt-4 flex items-center gap-1.5 text-secondary-text">
+        <Icon className="h-3.5 w-3.5" aria-hidden />
+        {isCanvas ? 'Teoria em quadro' : 'Teoria'}
+        {t && <span className="normal-case tracking-normal text-fg-muted">· {t.title}</span>}
+        {tag && <span className="normal-case tracking-normal text-fg-muted">· até {tag}</span>}
+      </p>
+      <div className="mt-1.5">
+        <SpoilerGate id={item.id} active={cover.hidden} message={cover.message} compact>
+          <Link to={href} className="block">
+            <h3 className="text-heading-md text-fg group-hover:text-accent-text">“{item.name ?? 'Sem nome'}”</h3>
+            {excerpt ? (
+              <p className="mt-2 text-body-sm leading-relaxed text-fg-muted">{excerpt}</p>
+            ) : isCanvas ? (
+              <p className="mt-2 text-body-sm text-fg-muted">Um quadro com ligações e anotações. Abra para ver.</p>
+            ) : null}
+          </Link>
+        </SpoilerGate>
+      </div>
       <footer className="-ml-2 mt-4 flex items-center gap-1">
         <LikeButton target="theory" id={item.id} liked={item.user_like} count={Number(item.likes_count ?? 0)} />
         <CommentsLink to={`${href}#comentarios`} count={Number(item.comments_count ?? 0)} />
-        {t && (
+        {t && !cover.covered && (
           <ShareButton
             compact
-            data={{ kind: 'theory', titleName: t.title, type: t.type, tmdbId: t.tmdb_id, author: item.user?.username, name: item.name, body: item.markdown_content }}
+            data={{ kind: 'theory', titleName: t.title, type: t.type, tmdbId: t.tmdb_id, author: item.user?.username, name: item.name, body: item.markdown_content, season: item.season_number, episode: item.episode_number }}
           />
         )}
         <Link to={href} className="ml-auto text-body-sm font-medium text-accent-text hover:underline">
@@ -210,6 +227,7 @@ function FeedTheory({ item }: { item: FeedItem }) {
 export interface ReviewLike {
   id: string;
   user_id: string;
+  title_id: number;
   content: string;
   rating_overall: number;
   rating_criteria: unknown;
@@ -238,6 +256,7 @@ export function ReviewItem({
 }) {
   const tag = episodeTag(review.season_number, review.episode_number);
   const criteria = parseCriteriaScores(review.rating_criteria);
+  const cover = useSpoilerCover(review.id, { kind: 'review', titleId: review.title_id, titleType: title?.type, season: review.season_number, episode: review.episode_number }, review.user_id);
   const href = `/review/${review.id}`;
   return (
     <article className="border-b border-border py-7 first:pt-2 last:border-0">
@@ -249,7 +268,7 @@ export function ReviewItem({
         </div>
       </div>
       <div className="mt-4 pl-[50px]">
-        <SpoilerGate active={!!review.spoilers}>
+        <SpoilerGate id={review.id} active={!!review.spoilers || cover.hidden} message={cover.message}>
           <Markdown source={review.content} className="max-w-prose" />
           {criteria.length > 0 && (
             <div className="mt-4 max-w-sm">
@@ -260,7 +279,7 @@ export function ReviewItem({
         <footer className="-ml-2 mt-4 flex flex-wrap items-center gap-1">
           <LikeButton target="review" id={review.id} liked={review.user_like} count={Number(review.likes_count ?? 0)} />
           <CommentsLink to={`${href}#comentarios`} count={Number(review.comments_count ?? 0)} />
-          {title && (
+          {title && !cover.covered && (
             <ShareButton
               compact
               data={{
@@ -302,6 +321,9 @@ export function ReviewItem({
 export interface TheoryLike {
   id: string;
   user_id: string;
+  title_id: number;
+  season_number: number | null;
+  episode_number: number | null;
   name: string;
   type: 'canvas' | 'markdown';
   markdown_content: string | null;
@@ -319,6 +341,8 @@ export function TheoryItem({ theory, title, isOwner, onDelete, index = 0 }: { th
   const Icon = isCanvas ? PenTool : FileText;
   const href = `/theory/${theory.id}`;
   const excerpt = isCanvas ? '' : markdownExcerpt(theory.markdown_content, 200);
+  const tag = episodeTag(theory.season_number, theory.episode_number);
+  const cover = useSpoilerCover(theory.id, { kind: 'theory', titleId: theory.title_id, titleType: title?.type, season: theory.season_number, episode: theory.episode_number }, theory.user_id);
   return (
     <motion.article
       initial={reduced ? false : { opacity: 0, rotate: index % 2 ? 0.6 : -0.6, y: 10 }}
@@ -329,12 +353,17 @@ export function TheoryItem({ theory, title, isOwner, onDelete, index = 0 }: { th
       <p className="overline flex items-center gap-1.5 text-secondary-text">
         <Icon className="h-3.5 w-3.5" aria-hidden />
         {isCanvas ? 'Quadro' : 'Texto'}
+        {tag && <span className="normal-case tracking-normal text-fg-muted">· até {tag}</span>}
         <VisibilityBadge value={theory.visibility} className="ml-auto normal-case tracking-normal" />
       </p>
-      <Link to={href} className="mt-2 block flex-1">
-        <h3 className="text-heading-sm text-fg group-hover:text-accent-text">“{theory.name}”</h3>
-        {excerpt && <p className="mt-2 line-clamp-3 text-body-sm text-fg-muted">{excerpt}</p>}
-      </Link>
+      <div className="mt-2 flex-1">
+        <SpoilerGate id={theory.id} active={cover.hidden} message={cover.message} compact>
+          <Link to={href} className="block">
+            <h3 className="text-heading-sm text-fg group-hover:text-accent-text">“{theory.name}”</h3>
+            {excerpt && <p className="mt-2 line-clamp-3 text-body-sm text-fg-muted">{excerpt}</p>}
+          </Link>
+        </SpoilerGate>
+      </div>
       <div className="mt-4 flex items-center gap-2 text-caption text-fg-muted">
         <UserAvatar src={theory.user?.avatar_url} name={displayNameOf(theory.user)} size={22} />
         <span className="truncate">{displayNameOf(theory.user)}</span>
@@ -343,10 +372,10 @@ export function TheoryItem({ theory, title, isOwner, onDelete, index = 0 }: { th
       <footer className="-ml-2 mt-3 flex items-center gap-1 border-t border-border pt-3">
         <LikeButton target="theory" id={theory.id} liked={theory.user_like} count={Number(theory.likes_count ?? 0)} />
         <CommentsLink to={`${href}#comentarios`} count={Number(theory.comments_count ?? 0)} />
-        {title && (
+        {title && !cover.covered && (
           <ShareButton
             compact
-            data={{ kind: 'theory', titleName: title.title, type: title.type, tmdbId: title.tmdb_id, author: theory.user?.username, name: theory.name, body: theory.markdown_content }}
+            data={{ kind: 'theory', titleName: title.title, type: title.type, tmdbId: title.tmdb_id, author: theory.user?.username, name: theory.name, body: theory.markdown_content, season: theory.season_number, episode: theory.episode_number }}
           />
         )}
         {isOwner && onDelete && (

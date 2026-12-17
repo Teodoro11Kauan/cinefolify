@@ -85,6 +85,8 @@ tags: [cinefolify, todo, backlog, sprint]
 - [x] 🟢 **Quadro (tldraw) no desktop**: autosave 2 s, tela cheia, export PNG/SVG/JSON/Markdown. No mobile mostra o texto do quadro
 - [ ] 🟡 Licença do tldraw: sem chave aparece a marca d'água (decisão do Kauan, ADR-019)
 - [x] 🟢 Visibilidade + curtir/comentar/compartilhar
+- [x] 🟢 Proteção de spoiler: autor diz até qual episódio a teoria vai e o app cobre para quem não chegou lá (ADR-025)
+- [ ] 🔴 Aplicar a migration `20261217120000_theory_spoiler_scope.sql` antes de publicar a ADR-025
 
 ---
 

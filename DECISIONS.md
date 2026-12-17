@@ -589,6 +589,27 @@ Um job no Ubuntu, em push e PR para `master`: instalar com lockfile congelado, t
 
 ---
 
+## ADR-025: Proteção de spoiler pelo progresso
+
+**Data:** 2026-12-17 · **Status:** 🟡 Código pronto; falta aplicar a migration `20261217120000_theory_spoiler_scope.sql`
+
+### Contexto
+Uma teoria sobre o T2E5 aparecia inteira, com nome e texto, para quem estava no T1E8. Só as reviews tinham aviso, e dependia de o autor marcar.
+
+### Decisão
+Quem escreve a teoria diz até onde ela vai (`theories.season_number` e `episode_number`). O app compara com `user_titles.progress` e, se a pessoa não chegou lá, cobre nome, texto, quadro e comentários e esconde compartilhar/exportar. "Mostrar mesmo assim" vale até fechar o app. A regra fica em `checkSpoiler` (core, com testes) e é a mesma no site, no Windows e no celular.
+
+- Sem episódio informado (padrão e teorias antigas): só abre para quem terminou a série.
+- Filme: abre quando está como assistido.
+- Review com temporada/episódio segue a mesma regra; as outras continuam só com o aviso do autor.
+- Progresso = episódio mais avançado marcado. Lista que não carregou = coberto.
+
+### Consequências
+- É proteção na tela, não segurança: o texto chega ao app, e versões antigas instaladas continuam mostrando tudo.
+- A migration precisa ser aplicada **antes** de publicar o app, porque as listas de teorias leem as colunas novas.
+
+---
+
 ## Índice Rápido
 
 | ADR | Tópico | Status |
@@ -617,6 +638,7 @@ Um job no Ubuntu, em push e PR para `master`: instalar com lockfile congelado, t
 | 022 | Proxy TMDB (Edge Function) | 🟡 deploy |
 | 023 | Export/Import da lista (JSON) | ✅ |
 | 024 | CI enxuto | 🟡 push |
+| 025 | Proteção de spoiler pelo progresso | 🟡 aplicar migration |
 
 ---
 

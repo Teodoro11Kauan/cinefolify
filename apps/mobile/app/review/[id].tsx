@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useDeleteReview, useReview, useToggleLike } from '@cinefolify/core/hooks';
+import { useDeleteReview, useReview, useSpoilerCheck, useSpoilerReveal, useToggleLike } from '@cinefolify/core/hooks';
 import { formatDate, formatRelativeTime, parseCriteriaScores, titleRouteId } from '@cinefolify/core/utils';
 import { ActionSheet, Avatar, Button, RatingStars, Skeleton, Text, formatRating, useThemeColors, useToast } from '@cinefolify/ui';
 import { Markdown, SpoilerGate } from '../../src/components/Markdown';
@@ -22,7 +22,8 @@ export default function ReviewDetailScreen() {
   const like = useToggleLike();
   const remove = useDeleteReview();
   const [menu, setMenu] = useState(false);
-  const [revealed, setRevealed] = useState(false);
+  const [revealed, reveal] = useSpoilerReveal(id ?? '');
+  const checkSpoiler = useSpoilerCheck(userId);
 
   if (isLoading) {
     return (
@@ -54,7 +55,9 @@ export default function ReviewDetailScreen() {
   const author = mine ? 'Você' : displayName(review.user);
   const t = review.titles;
   const criteria = parseCriteriaScores(review.rating_criteria);
-  const hidden = !!review.spoilers && !revealed && !mine;
+  const spoiler = checkSpoiler({ kind: 'review', titleId: review.title_id, titleType: t?.type, season: review.season_number, episode: review.episode_number, isOwner: mine });
+  const ahead = spoiler.hidden && !revealed;
+  const hidden = ahead || (!!review.spoilers && !revealed && !mine);
 
   const share = () =>
     t &&
@@ -93,7 +96,7 @@ export default function ReviewDetailScreen() {
         title="Review"
         right={
           <View className="flex-row">
-            {t ? <IconButton icon="share-outline" label="Compartilhar" onPress={share} /> : null}
+            {t && !ahead ? <IconButton icon="share-outline" label="Compartilhar" onPress={share} /> : null}
             {mine ? <IconButton icon="ellipsis-horizontal" label="Mais opções" onPress={() => setMenu(true)} /> : null}
           </View>
         }
@@ -163,7 +166,7 @@ export default function ReviewDetailScreen() {
           </View>
         )}
 
-        <SpoilerGate hidden={hidden} onReveal={() => setRevealed(true)}>
+        <SpoilerGate hidden={hidden} message={spoiler.message} onReveal={reveal}>
           <Markdown source={review.content} />
         </SpoilerGate>
 
@@ -186,7 +189,11 @@ export default function ReviewDetailScreen() {
           </View>
         </View>
 
-        <Comments parent={{ kind: 'review', id: review.id }} parentOwnerId={review.user_id} currentUserId={userId} />
+        {ahead ? (
+          <Text className="text-body-sm text-fg-muted">Os comentários aparecem junto com a review.</Text>
+        ) : (
+          <Comments parent={{ kind: 'review', id: review.id }} parentOwnerId={review.user_id} currentUserId={userId} />
+        )}
       </ScrollView>
 
       <ActionSheet
