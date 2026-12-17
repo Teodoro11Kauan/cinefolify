@@ -250,7 +250,7 @@ export default function TitleDetailScreen() {
               <View className="gap-3">
                 {reviews.data.map((r, i) => (
                   <Enter key={r.id} index={i}>
-                    <ContentCard item={fromReview(r)} currentUserId={user?.id ?? null} />
+                    <ContentCard item={fromReview(r, mediaType)} currentUserId={user?.id ?? null} />
                   </Enter>
                 ))}
               </View>
@@ -265,7 +265,7 @@ export default function TitleDetailScreen() {
               <View className="gap-3">
                 {theories.data.map((t, i) => (
                   <Enter key={t.id} index={i}>
-                    <ContentCard item={fromTheory(t)} currentUserId={user?.id ?? null} />
+                    <ContentCard item={fromTheory(t, mediaType)} currentUserId={user?.id ?? null} />
                   </Enter>
                 ))}
               </View>

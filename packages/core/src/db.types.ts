@@ -235,14 +235,14 @@ isOneToOne: false
                   ]
                 },"theories": {
                   Row: {
-                    "canvas_json": Json | null,"comments_count": number,"created_at": string | null,"edited_at": string | null,"id": string,"likes_count": number,"markdown_content": string | null,"name": string,"title_id": number,"type": Database["public"]['Enums']["theory_type"],"updated_at": string | null,"user_id": string,"visibility": Database["public"]['Enums']["review_visibility"]
+                    "canvas_json": Json | null,"comments_count": number,"created_at": string | null,"edited_at": string | null,"episode_number": number | null,"id": string,"likes_count": number,"markdown_content": string | null,"name": string,"season_number": number | null,"title_id": number,"type": Database["public"]['Enums']["theory_type"],"updated_at": string | null,"user_id": string,"visibility": Database["public"]['Enums']["review_visibility"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "canvas_json"?: Json | null,"comments_count"?: number,"created_at"?: string | null,"edited_at"?: string | null,"id"?: string,"likes_count"?: number,"markdown_content"?: string | null,"name": string,"title_id": number,"type"?: Database["public"]['Enums']["theory_type"],"updated_at"?: string | null,"user_id": string,"visibility"?: Database["public"]['Enums']["review_visibility"]
+                    "canvas_json"?: Json | null,"comments_count"?: number,"created_at"?: string | null,"edited_at"?: string | null,"episode_number"?: number | null,"id"?: string,"likes_count"?: number,"markdown_content"?: string | null,"name": string,"season_number"?: number | null,"title_id": number,"type"?: Database["public"]['Enums']["theory_type"],"updated_at"?: string | null,"user_id": string,"visibility"?: Database["public"]['Enums']["review_visibility"]
                   }
                   Update: {
-                    "canvas_json"?: Json | null,"comments_count"?: number,"created_at"?: string | null,"edited_at"?: string | null,"id"?: string,"likes_count"?: number,"markdown_content"?: string | null,"name"?: string,"title_id"?: number,"type"?: Database["public"]['Enums']["theory_type"],"updated_at"?: string | null,"user_id"?: string,"visibility"?: Database["public"]['Enums']["review_visibility"]
+                    "canvas_json"?: Json | null,"comments_count"?: number,"created_at"?: string | null,"edited_at"?: string | null,"episode_number"?: number | null,"id"?: string,"likes_count"?: number,"markdown_content"?: string | null,"name"?: string,"season_number"?: number | null,"title_id"?: number,"type"?: Database["public"]['Enums']["theory_type"],"updated_at"?: string | null,"user_id"?: string,"visibility"?: Database["public"]['Enums']["review_visibility"]
                   }
                   Relationships: [
                     {

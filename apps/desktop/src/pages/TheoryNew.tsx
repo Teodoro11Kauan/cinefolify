@@ -6,6 +6,7 @@ import { useCreateTheory, useDraft, useTitle } from '@cinefolify/core/hooks';
 import { parseTitleRouteId, titleRouteId } from '@cinefolify/core/utils';
 import { useToast } from '@cinefolify/ui';
 import { TitleStrip } from '@/components/cards';
+import { EpisodeScopeField } from '@/components/EpisodeScope';
 import { Page, PageHeader } from '@/components/layout';
 import { MarkdownEditor } from '@/components/MarkdownEditor';
 import { VisibilityPicker } from '@/components/social';
@@ -20,6 +21,9 @@ interface TheoryDraft {
   type: 'canvas' | 'markdown';
   visibility: Visibility;
   markdown: string;
+  // Opcionais: rascunhos antigos não têm
+  season?: number | null;
+  episode?: number | null;
 }
 
 const NAME_MAX = 120;
@@ -84,6 +88,8 @@ function NewTheory({ type, tmdbId }: { type: 'movie' | 'tv'; tmdbId: number }) {
         name: v.name.trim(),
         type: v.type,
         visibility: v.visibility,
+        season_number: type === 'tv' ? v.season ?? null : null,
+        episode_number: type === 'tv' && v.season ? v.episode ?? null : null,
         markdown_content: v.type === 'markdown' ? v.markdown.trim() : null,
         canvas_json: null,
       },
@@ -187,6 +193,13 @@ function NewTheory({ type, tmdbId }: { type: 'movie' | 'tv'; tmdbId: number }) {
             )}
           </div>
         )}
+
+        <EpisodeScopeField
+          type={type}
+          tmdbId={tmdbId}
+          value={{ season: v.season ?? null, episode: v.episode ?? null }}
+          onChange={(scope) => draft.setValue((prev) => ({ ...prev, ...scope }))}
+        />
 
         <Field label="Quem pode ver">
           <div className="max-w-xl">

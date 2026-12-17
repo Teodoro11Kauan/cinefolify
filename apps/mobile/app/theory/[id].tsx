@@ -2,10 +2,10 @@ import { useMemo, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { useDeleteTheory, useTheory, useToggleLike } from '@cinefolify/core/hooks';
-import { canvasShapeCount, cn, extractCanvasText, formatDate, formatRelativeTime, titleRouteId } from '@cinefolify/core/utils';
+import { useDeleteTheory, useSpoilerCheck, useSpoilerReveal, useTheory, useToggleLike } from '@cinefolify/core/hooks';
+import { canvasShapeCount, cn, episodeLabel, extractCanvasText, formatDate, formatRelativeTime, titleRouteId } from '@cinefolify/core/utils';
 import { ActionSheet, Avatar, Button, Skeleton, Text, useThemeColors, useToast } from '@cinefolify/ui';
-import { Markdown } from '../../src/components/Markdown';
+import { Markdown, SpoilerGate } from '../../src/components/Markdown';
 import { Comments } from '../../src/components/Comments';
 import { Poster } from '../../src/components/Poster';
 import { EmptyState, IconButton, LikeButton, ScreenHeader, VisibilityTag } from '../../src/components/bits';
@@ -22,6 +22,8 @@ export default function TheoryDetailScreen() {
   const like = useToggleLike();
   const remove = useDeleteTheory();
   const [menu, setMenu] = useState(false);
+  const [revealed, reveal] = useSpoilerReveal(id ?? '');
+  const checkSpoiler = useSpoilerCheck(userId);
 
   const canvasBlocks = useMemo(() => (theory?.type === 'canvas' ? extractCanvasText(theory.canvas_json) : []), [theory?.type, theory?.canvas_json]);
   const shapes = useMemo(() => (theory?.type === 'canvas' ? canvasShapeCount(theory.canvas_json) : 0), [theory?.type, theory?.canvas_json]);
@@ -55,6 +57,9 @@ export default function TheoryDetailScreen() {
   const mine = theory.user_id === userId;
   const author = mine ? 'Você' : displayName(theory.user);
   const t = theory.titles;
+  const tag = episodeLabel(theory.season_number, theory.episode_number);
+  const spoiler = checkSpoiler({ kind: 'theory', titleId: theory.title_id, titleType: t?.type, season: theory.season_number, episode: theory.episode_number, isOwner: mine });
+  const ahead = spoiler.hidden && !revealed;
 
   const share = () =>
     t &&
@@ -66,6 +71,8 @@ export default function TheoryDetailScreen() {
       author: theory.user?.username,
       name: theory.name,
       body: theory.markdown_content,
+      season: theory.season_number,
+      episode: theory.episode_number,
     });
 
   const confirmDelete = () =>
@@ -91,7 +98,7 @@ export default function TheoryDetailScreen() {
         title="Teoria"
         right={
           <View className="flex-row">
-            {t ? <IconButton icon="share-outline" label="Compartilhar" onPress={share} /> : null}
+            {t && !ahead ? <IconButton icon="share-outline" label="Compartilhar" onPress={share} /> : null}
             {mine ? <IconButton icon="ellipsis-horizontal" label="Mais opções" onPress={() => setMenu(true)} /> : null}
           </View>
         }
@@ -116,8 +123,8 @@ export default function TheoryDetailScreen() {
         )}
 
         <View className="gap-3 border-l-4 border-secondary pl-4">
-          <Text className="text-caption font-semibold uppercase tracking-widest text-secondary-text">Teoria</Text>
-          <Text className="text-display-sm">{theory.name}</Text>
+          <Text className="text-caption font-semibold uppercase tracking-widest text-secondary-text">Teoria{tag ? ` · até ${tag}` : ''}</Text>
+          <Text className="text-display-sm">{ahead ? 'Teoria com spoiler' : theory.name}</Text>
         </View>
 
         <View className="flex-row items-center gap-3">
@@ -136,7 +143,9 @@ export default function TheoryDetailScreen() {
           </View>
         </View>
 
-        {theory.type === 'canvas' && (
+        {ahead && <SpoilerGate hidden message={spoiler.message} onReveal={reveal} />}
+
+        {!ahead && theory.type === 'canvas' && (
           <View className="gap-4 rounded-2xl border border-border bg-bg-elevated p-4">
             <View className="flex-row items-center gap-3">
               <View className="h-10 w-10 items-center justify-center rounded-full bg-secondary-light">
@@ -169,7 +178,7 @@ export default function TheoryDetailScreen() {
           </View>
         )}
 
-        {theory.markdown_content ? <Markdown source={theory.markdown_content} /> : null}
+        {!ahead && theory.markdown_content ? <Markdown source={theory.markdown_content} /> : null}
 
         <View className="flex-row items-center gap-6 border-y border-border-subtle py-2">
           <LikeButton
@@ -190,7 +199,11 @@ export default function TheoryDetailScreen() {
           </View>
         </View>
 
-        <Comments parent={{ kind: 'theory', id: theory.id }} parentOwnerId={theory.user_id} currentUserId={userId} />
+        {ahead ? (
+          <Text className="text-body-sm text-fg-muted">Os comentários aparecem junto com a teoria.</Text>
+        ) : (
+          <Comments parent={{ kind: 'theory', id: theory.id }} parentOwnerId={theory.user_id} currentUserId={userId} />
+        )}
       </ScrollView>
 
       <ActionSheet

@@ -87,7 +87,7 @@ export function useTheory(id: string | null, currentUserId?: string | null) {
   );
 }
 
-export type TheoryInput = Pick<TablesInsert<'theories'>, 'name' | 'markdown_content' | 'visibility' | 'type'> & {
+export type TheoryInput = Pick<TablesInsert<'theories'>, 'name' | 'markdown_content' | 'visibility' | 'type' | 'season_number' | 'episode_number'> & {
   canvas_json?: Json | null;
 };
 

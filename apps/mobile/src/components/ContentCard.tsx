@@ -5,6 +5,8 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   useDeleteReview,
   useDeleteTheory,
+  useSpoilerCheck,
+  useSpoilerReveal,
   useToggleLike,
   type FeedItem,
   type ProfileSummary,
@@ -13,9 +15,10 @@ import {
   type UserReview,
   type UserTheory,
 } from '@cinefolify/core/hooks';
-import { cn, formatRelativeTime, markdownExcerpt, titleRouteId } from '@cinefolify/core/utils';
+import { cn, episodeLabel, formatRelativeTime, markdownExcerpt, titleRouteId } from '@cinefolify/core/utils';
 import { ActionSheet, Avatar, RatingStars, Text, useThemeColors, useToast } from '@cinefolify/ui';
 import { CommentCount, IconButton, LikeButton, VisibilityTag } from './bits';
+import { SpoilerGate } from './Markdown';
 import { Poster } from './Poster';
 import { shareContent } from '../lib/native';
 import { displayName } from '../lib/session';
@@ -27,6 +30,8 @@ export interface CardModel {
   author: ProfileSummary | null;
   createdAt: string | null;
   edited: boolean;
+  titleId: number;
+  titleType: 'movie' | 'tv' | null;
   title: { name: string; type: 'movie' | 'tv'; tmdbId: number; posterPath: string | null } | null;
   rating: number | null;
   body: string | null;
@@ -48,7 +53,8 @@ function titleRef(t: TitleLike): CardModel['title'] {
   return { name: t.title ?? '', type: t.type, tmdbId: t.tmdb_id, posterPath: t.poster_path ?? null };
 }
 
-export function fromReview(r: ReviewWithUser | (UserReview & { user?: ProfileSummary | null; user_like?: boolean })): CardModel {
+/** `titleType`: para listas que não trazem o título junto (página do título). */
+export function fromReview(r: ReviewWithUser | (UserReview & { user?: ProfileSummary | null; user_like?: boolean }), titleType?: 'movie' | 'tv'): CardModel {
   const anyR = r as ReviewWithUser & { titles?: TitleLike; edited_at?: string | null };
   return {
     kind: 'review',
@@ -57,6 +63,8 @@ export function fromReview(r: ReviewWithUser | (UserReview & { user?: ProfileSum
     author: anyR.user ?? null,
     createdAt: r.created_at,
     edited: !!anyR.edited_at,
+    titleId: r.title_id,
+    titleType: titleType ?? anyR.titles?.type ?? null,
     title: titleRef(anyR.titles),
     rating: r.rating_overall != null ? Number(r.rating_overall) : null,
     body: r.content,
@@ -72,7 +80,7 @@ export function fromReview(r: ReviewWithUser | (UserReview & { user?: ProfileSum
   };
 }
 
-export function fromTheory(t: TheoryWithUser | (UserTheory & { user?: ProfileSummary | null; user_like?: boolean })): CardModel {
+export function fromTheory(t: TheoryWithUser | (UserTheory & { user?: ProfileSummary | null; user_like?: boolean }), titleType?: 'movie' | 'tv'): CardModel {
   const anyT = t as TheoryWithUser & { titles?: TitleLike };
   return {
     kind: 'theory',
@@ -81,6 +89,8 @@ export function fromTheory(t: TheoryWithUser | (UserTheory & { user?: ProfileSum
     author: anyT.user ?? null,
     createdAt: t.created_at,
     edited: !!t.edited_at,
+    titleId: t.title_id,
+    titleType: titleType ?? anyT.titles?.type ?? null,
     title: titleRef(anyT.titles),
     rating: null,
     body: t.markdown_content,
@@ -88,8 +98,8 @@ export function fromTheory(t: TheoryWithUser | (UserTheory & { user?: ProfileSum
     theoryType: t.type,
     spoilers: false,
     visibility: t.visibility ?? 'public',
-    season: null,
-    episode: null,
+    season: t.season_number,
+    episode: t.episode_number,
     likes: t.likes_count ?? 0,
     comments: t.comments_count ?? 0,
     liked: !!anyT.user_like,
@@ -104,6 +114,8 @@ export function fromFeed(f: FeedItem): CardModel {
     author: f.user,
     createdAt: f.created_at,
     edited: false,
+    titleId: f.title_id,
+    titleType: f.titles?.type ?? null,
     title: titleRef(f.titles),
     rating: f.rating_overall != null ? Number(f.rating_overall) : null,
     body: f.type === 'review' ? f.content : f.markdown_content,
@@ -141,11 +153,15 @@ export function ContentCard({
   const deleteReview = useDeleteReview();
   const deleteTheory = useDeleteTheory();
   const [menu, setMenu] = useState(false);
-  const [revealed, setRevealed] = useState(false);
+  const [revealed, reveal] = useSpoilerReveal(item.id);
+  const checkSpoiler = useSpoilerCheck(currentUserId);
 
   const mine = !!currentUserId && item.userId === currentUserId;
   const author = mine ? 'Você' : displayName(item.author);
-  const hideBody = item.spoilers && !revealed && !mine;
+  const spoiler = checkSpoiler({ kind: item.kind, titleId: item.titleId, titleType: item.titleType, season: item.season, episode: item.episode, isOwner: mine });
+  // À frente do progresso: some também o nome da teoria e o compartilhar
+  const ahead = spoiler.hidden && !revealed;
+  const hideBody = ahead || (item.spoilers && !revealed && !mine);
   const href = (item.kind === 'review' ? `/review/${item.id}` : `/theory/${item.id}`) as Href;
   const excerpt = markdownExcerpt(item.body, 280);
 
@@ -190,7 +206,7 @@ export function ContentCard({
     ]);
 
   const menuOptions = [
-    ...(item.title ? [{ label: 'Compartilhar', onPress: share }] : []),
+    ...(item.title && !ahead ? [{ label: 'Compartilhar', onPress: share }] : []),
     ...(mine
       ? [
           {
@@ -228,7 +244,7 @@ export function ContentCard({
             <View className="flex-row flex-wrap items-center gap-x-2">
               <Text className="text-caption text-fg-muted">
                 {item.createdAt ? formatRelativeTime(item.createdAt) : ''}
-                {item.season ? ` · T${item.season}${item.episode ? `E${item.episode}` : ''}` : ''}
+                {item.season ? ` · ${isTheory ? 'até ' : ''}${episodeLabel(item.season, item.episode)}` : ''}
                 {item.edited ? ' · editada' : ''}
               </Text>
               <VisibilityTag visibility={item.visibility} />
@@ -255,7 +271,9 @@ export function ContentCard({
           </Pressable>
         )}
 
-        {isTheory ? (
+        {isTheory && ahead ? (
+          <SpoilerGate hidden message={spoiler.message} onReveal={reveal} />
+        ) : isTheory ? (
           <View className="gap-1.5">
             <Text className="text-heading-sm">{item.name}</Text>
             {item.theoryType === 'canvas' && !excerpt ? (
@@ -273,14 +291,7 @@ export function ContentCard({
           <View className="gap-2">
             {item.rating != null && <RatingStars rating={item.rating} size={15} showValue />}
             {hideBody ? (
-              <Pressable
-                onPress={() => setRevealed(true)}
-                className="rounded-xl border border-dashed border-warning bg-warning-light px-4 py-3 active:opacity-70"
-                accessibilityRole="button"
-              >
-                <Text className="text-body-sm font-semibold">Tem spoiler aqui.</Text>
-                <Text className="text-caption text-fg-muted">Toque para ler mesmo assim.</Text>
-              </Pressable>
+              <SpoilerGate hidden message={spoiler.message} onReveal={reveal} />
             ) : excerpt ? (
               <Text className="text-body-md" numberOfLines={7}>
                 {excerpt}
@@ -293,7 +304,7 @@ export function ContentCard({
       <View className="flex-row items-center gap-5 border-t border-border-subtle px-4 py-1.5">
         <LikeButton liked={item.liked} count={item.likes} onPress={toggleLike} disabled={!currentUserId} />
         <CommentCount count={item.comments} onPress={open} />
-        {item.title && (
+        {item.title && !ahead && (
           <Pressable onPress={share} hitSlop={10} className="ml-auto min-h-[36px] justify-center active:opacity-60" accessibilityRole="button" accessibilityLabel="Compartilhar">
             <Ionicons name="share-outline" size={19} color={colors['fg-muted']} />
           </Pressable>

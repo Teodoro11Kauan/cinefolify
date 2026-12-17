@@ -11,6 +11,7 @@ import {
   useToggleFollow,
   useUpdateProfile,
   useUserReviews,
+  useSpoilerCheck,
   useUserTheories,
   useUserTitles,
   type UserProfile,
@@ -188,6 +189,7 @@ function ProfileView({ profile, isMe }: { profile: UserProfile; isMe: boolean })
 }
 
 function ReviewsTab({ q, isMe, name }: { q: ReturnType<typeof useUserReviews>; isMe: boolean; name: string }) {
+  const checkSpoiler = useSpoilerCheck(useMe().userId);
   const { list, listItem } = useMotionPresets();
   if (q.isLoading) return <RowsSkeleton />;
   if (q.error) return <ErrorNote error={q.error} onRetry={() => q.refetch()} />;
@@ -210,7 +212,7 @@ function ReviewsTab({ q, isMe, name }: { q: ReturnType<typeof useUserReviews>; i
                 <p className="truncate text-body-md font-semibold text-fg group-hover:text-accent-text">{r.titles?.title ?? 'Título'}</p>
                 <ScoreBadge value={r.rating_overall} size="sm" />
               </div>
-              <p className="mt-1 line-clamp-2 text-body-sm text-fg-muted">{r.spoilers ? 'Tem spoiler. Abra para ler.' : markdownExcerpt(r.content, 200) || 'Só a nota.'}</p>
+              <p className="mt-1 line-clamp-2 text-body-sm text-fg-muted">{checkSpoiler({ kind: 'review', titleId: r.title_id, titleType: r.titles?.type, season: r.season_number, episode: r.episode_number, isOwner: isMe }).message ?? (r.spoilers ? 'Tem spoiler. Abra para ler.' : markdownExcerpt(r.content, 200) || 'Só a nota.')}</p>
               <p className="mt-2 flex items-center gap-2 text-caption text-fg-muted">
                 {relative(r.created_at)}
                 <VisibilityBadge value={r.visibility} />
@@ -224,6 +226,7 @@ function ReviewsTab({ q, isMe, name }: { q: ReturnType<typeof useUserReviews>; i
 }
 
 function TheoriesTab({ q, isMe, name }: { q: ReturnType<typeof useUserTheories>; isMe: boolean; name: string }) {
+  const checkSpoiler = useSpoilerCheck(useMe().userId);
   const { list, pop } = useMotionPresets();
   if (q.isLoading) return <RowsSkeleton />;
   if (q.error) return <ErrorNote error={q.error} onRetry={() => q.refetch()} />;
@@ -232,6 +235,7 @@ function TheoriesTab({ q, isMe, name }: { q: ReturnType<typeof useUserTheories>;
     <motion.ul variants={list} initial="hidden" animate="show" className="grid gap-3 sm:grid-cols-2">
       {q.data.map((t) => {
         const Icon = t.type === 'canvas' ? PenTool : FileText;
+        const spoiler = checkSpoiler({ kind: 'theory', titleId: t.title_id, titleType: t.titles?.type, season: t.season_number, episode: t.episode_number, isOwner: isMe });
         return (
           <motion.li key={t.id} variants={pop}>
             <Link to={`/theory/${t.id}`} className="group block h-full rounded-2xl border border-border bg-bg-elevated p-4 transition-shadow hover:shadow-medium">
@@ -239,7 +243,11 @@ function TheoriesTab({ q, isMe, name }: { q: ReturnType<typeof useUserTheories>;
                 <Icon className="h-3.5 w-3.5" aria-hidden />
                 {t.titles?.title ?? 'Teoria'}
               </p>
-              <p className="mt-2 text-heading-sm text-fg group-hover:text-accent-text">“{t.name}”</p>
+              {spoiler.hidden ? (
+                <p className="mt-2 text-body-sm text-fg-muted">{spoiler.message}</p>
+              ) : (
+                <p className="mt-2 text-heading-sm text-fg group-hover:text-accent-text">“{t.name}”</p>
+              )}
               <p className="mt-2 flex items-center gap-2 text-caption text-fg-muted">
                 {relative(t.created_at)}
                 <VisibilityBadge value={t.visibility} />

@@ -5,7 +5,7 @@ import { ArrowLeft, Pencil, Trash2 } from 'lucide-react';
 import { useDeleteReview, useReview } from '@cinefolify/core/hooks';
 import { parseCriteriaScores, titleRouteId } from '@cinefolify/core/utils';
 import { useToast } from '@cinefolify/ui';
-import { episodeTag, SpoilerGate } from '@/components/cards';
+import { episodeTag, SpoilerGate, useSpoilerCover } from '@/components/cards';
 import { Comments } from '@/components/Comments';
 import { ConfirmDialog } from '@/components/Dialog';
 import { Page } from '@/components/layout';
@@ -30,6 +30,11 @@ export default function ReviewDetailPage() {
   const [confirm, setConfirm] = useState(false);
   const { headline, settle } = useMotionPresets();
   const review = reviewQ.data;
+  const cover = useSpoilerCover(
+    id,
+    { kind: 'review', titleId: review?.title_id ?? 0, titleType: review?.titles?.type, season: review?.season_number, episode: review?.episode_number },
+    review?.user_id ?? ''
+  );
 
   // Link com #comentarios: rola até a conversa quando a review chega
   useEffect(() => {
@@ -131,7 +136,7 @@ export default function ReviewDetailPage() {
             </motion.header>
 
             <div className="mt-10">
-              <SpoilerGate active={!!review.spoilers}>
+              <SpoilerGate id={review.id} active={!!review.spoilers || cover.hidden} message={cover.message}>
                 <Markdown source={review.content} className="text-body-lg" />
                 {criteria.length > 0 && (
                   <section className="mt-10 max-w-md rounded-2xl bg-subtle p-5">
@@ -144,7 +149,7 @@ export default function ReviewDetailPage() {
 
             <footer className="-ml-2 mt-10 flex flex-wrap items-center gap-1 border-y border-border py-3">
               <LikeButton target="review" id={review.id} liked={review.user_like} count={Number(review.likes_count ?? 0)} />
-              {t && (
+              {t && !cover.covered && (
                 <ShareButton
                   data={{
                     kind: 'review',
@@ -173,7 +178,11 @@ export default function ReviewDetailPage() {
             </footer>
 
             <div id="comentarios" className="scroll-mt-8 pt-10">
-              <Comments parent={{ kind: 'review', id: review.id }} ownerId={review.user_id} />
+              {cover.covered ? (
+                <p className="text-body-sm text-fg-muted">Os comentários aparecem junto com a review.</p>
+              ) : (
+                <Comments parent={{ kind: 'review', id: review.id }} ownerId={review.user_id} />
+              )}
             </div>
           </article>
         </div>

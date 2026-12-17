@@ -621,7 +621,7 @@ export function useTheories(titleId: number | null, currentUserId?: string | nul
       const { data, error } = await supabase
         .from('theories')
         .select(`
-          id, user_id, title_id, name, type, markdown_content, visibility, likes_count, comments_count,
+          id, user_id, title_id, name, type, markdown_content, season_number, episode_number, visibility, likes_count, comments_count,
           created_at, updated_at, edited_at,
           user:profiles!user_id (id, username, display_name, avatar_url),
           my_likes:likes!theory_id (id)
@@ -643,7 +643,7 @@ export function useUserTheories(userId: string | null, currentUserId?: string | 
       const { data, error } = await supabase
         .from('theories')
         .select(`
-          id, user_id, title_id, name, type, markdown_content, visibility, likes_count, comments_count,
+          id, user_id, title_id, name, type, markdown_content, season_number, episode_number, visibility, likes_count, comments_count,
           created_at, updated_at, edited_at,
           titles (id, tmdb_id, title, poster_path, type),
           my_likes:likes!theory_id (id)
@@ -1079,6 +1079,7 @@ export function useTMDBTVGenres() {
 // Hooks por área (arquivos separados; tipos compartilhados continuam aqui)
 export * from './social';
 export * from './content';
+export * from './spoiler';
 export * from './account';
 export * from './lists';
 export * from './storage';

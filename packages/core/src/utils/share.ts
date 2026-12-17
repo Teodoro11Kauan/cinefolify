@@ -50,7 +50,7 @@ export function buildShareMessage(s: ShareSource): { title: string; message: str
   const excerpt = markdownExcerpt(s.body, 280);
   return {
     title: `Teoria: ${s.name ?? s.titleName}`,
-    message: `Teoria de ${who} sobre ${s.titleName}: “${s.name ?? ''}”${excerpt ? `\n\n${excerpt}` : ''}\n\nVia Cinefolify · ${url}`,
+    message: `Teoria de ${who} sobre ${s.titleName}${where ? ` (até${where})` : ''}: “${s.name ?? ''}”${excerpt ? `\n\n${excerpt}` : ''}\n\nVia Cinefolify · ${url}`,
     url,
   };
 }
