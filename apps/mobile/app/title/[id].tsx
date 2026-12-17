@@ -17,7 +17,7 @@ import {
   useTMDBTVDetails,
   useUserTitle,
 } from '@cinefolify/core/hooks';
-import {
+import { airedEpisodes,
   cn,
   countWatched,
   formatDate,
@@ -127,6 +127,7 @@ export default function TitleDetailScreen() {
   );
   const totalEpisodes = seasons.reduce((n, s) => n + s.episode_count, 0) || title.number_of_episodes || null;
   const progress = parseProgress(userTitle.data?.progress);
+  const aired = isMovie ? undefined : airedEpisodes(tvDetails.data?.seasons ?? seasons, tvDetails.data?.last_episode_to_air);
   const entry = userTitle.data;
   const genres = ((Array.isArray(title.genres) && title.genres.length ? title.genres : details?.genres ?? []) as { id: number; name: string }[])
     .map((g) => g.name)
@@ -276,7 +277,7 @@ export default function TitleDetailScreen() {
       </ScrollView>
 
       {user && dbId ? (
-        <ListEntrySheet visible={sheetOpen} onClose={() => setSheetOpen(false)} userId={user.id} titleId={dbId} titleName={name} entry={entry} isMovie={isMovie} />
+        <ListEntrySheet visible={sheetOpen} onClose={() => setSheetOpen(false)} userId={user.id} titleId={dbId} titleName={name} entry={entry} isMovie={isMovie} airedEpisodes={aired} />
       ) : null}
     </View>
   );
@@ -298,10 +299,10 @@ function useToggleEpisodes({ userId, titleId, ready }: ProgressDeps, totalEpisod
   return (season: number, episodes: number[], watched: boolean) => {
     if (!ready()) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    mutation.mutate(
-      { userId: userId!, titleId: titleId!, season, episodes, watched, totalEpisodes },
-      { onError: (e) => toast({ type: 'error', title: 'Não deu para salvar o progresso', description: e.message }) }
-    );
+    // mutateAsync: com toques seguidos, o onError do mutate só avisa sobre o último
+    mutation
+      .mutateAsync({ userId: userId!, titleId: titleId!, season, episodes, watched, totalEpisodes })
+      .catch((e: Error) => toast({ type: 'error', title: 'Não deu para salvar o progresso', description: e.message }));
   };
 }
 

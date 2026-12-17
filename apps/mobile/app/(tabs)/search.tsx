@@ -1,15 +1,17 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Keyboard, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useDebounce, useRecentSearches, useTMDBMultiSearch, useTMDBTrending, type TMDBMedia } from '@cinefolify/core/hooks';
+import { useDebounce, usePeopleSearch, useRecentSearches, useTMDBMultiSearch, useTMDBTrending, type TMDBMedia } from '@cinefolify/core/hooks';
 import { cn, titleRouteId } from '@cinefolify/core/utils';
 import { Segmented, Skeleton, Text, useThemeColors } from '@cinefolify/ui';
 import { Poster } from '../../src/components/Poster';
+import { PeopleList, PeopleResults } from '../../src/components/People';
 import { EmptyState, Enter } from '../../src/components/bits';
+import { useMe } from '../../src/lib/session';
 
-type Kind = 'all' | 'movie' | 'tv';
+type Kind = 'all' | 'movie' | 'tv' | 'people';
 
 const nameOf = (m: TMDBMedia) => m.title || m.name || '';
 const yearOf = (m: TMDBMedia) => (m.release_date || m.first_air_date || '').slice(0, 4);
@@ -23,8 +25,17 @@ export default function SearchScreen() {
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState<Kind>('all');
   const debounced = useDebounce(query.trim(), 350);
-  const search = useTMDBMultiSearch(debounced);
-  const trending = useTMDBTrending(kind, 'week');
+  const { userId } = useMe();
+  // /search?tipo=people abre em Pessoas; `t` muda a cada toque, porque a aba fica montada
+  const params = useLocalSearchParams<{ tipo?: string; t?: string }>();
+  useEffect(() => {
+    if (params.tipo === 'people') setKind('people');
+  }, [params.tipo, params.t]);
+  const onlyPeople = kind === 'people';
+  const search = useTMDBMultiSearch(onlyPeople ? '' : debounced);
+  const people = usePeopleSearch(onlyPeople || kind === 'all' ? debounced : '', userId);
+  const found = kind === 'all' ? people.data ?? [] : [];
+  const trending = useTMDBTrending(kind === 'movie' || kind === 'tv' ? kind : 'all', 'week');
   const recent = useRecentSearches();
 
   const searching = debounced.length >= 2;
@@ -38,7 +49,7 @@ export default function SearchScreen() {
   const trendingItems = useMemo(
     () =>
       (trending.data?.results ?? [])
-        .map((r) => ({ ...r, media_type: r.media_type ?? (kind === 'all' ? 'movie' : kind) }) as TMDBMedia)
+        .map((r) => ({ ...r, media_type: r.media_type ?? (kind === 'tv' ? 'tv' : 'movie') }) as TMDBMedia)
         .filter((r) => r.media_type !== 'person' && r.poster_path)
         .slice(0, 18),
     [trending.data, kind]
@@ -62,14 +73,14 @@ export default function SearchScreen() {
             ref={inputRef}
             value={query}
             onChangeText={setQuery}
-            placeholder="Filme ou série"
+            placeholder={onlyPeople ? 'Nome ou @usuário' : 'Filme, série ou pessoa'}
             placeholderTextColor={colors['fg-subtle']}
             returnKeyType="search"
             onSubmitEditing={() => recent.add(query)}
             autoCorrect={false}
             className="min-h-[50px] flex-1 text-body-md text-fg"
             style={{ fontFamily: 'Poppins_400Regular' }}
-            accessibilityLabel="Buscar filme ou série"
+            accessibilityLabel="Buscar filme, série ou pessoa"
           />
           {query ? (
             <Pressable onPress={() => setQuery('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Limpar busca">
@@ -84,12 +95,15 @@ export default function SearchScreen() {
             { value: 'all', label: 'Tudo' },
             { value: 'movie', label: 'Filmes' },
             { value: 'tv', label: 'Séries' },
+            { value: 'people', label: 'Pessoas' },
           ]}
           accessibilityLabel="Tipo"
         />
       </View>
 
-      {searching ? (
+      {onlyPeople ? (
+        <PeopleResults searching={searching} query={people} term={debounced} />
+      ) : searching ? (
         <FlatList
           data={results}
           keyExtractor={(m) => `${m.media_type}-${m.id}`}
@@ -97,8 +111,23 @@ export default function SearchScreen() {
           keyboardDismissMode="on-drag"
           contentContainerClassName="px-5 pb-24"
           ItemSeparatorComponent={() => <View className="h-px bg-border-subtle" />}
+          ListHeaderComponent={
+            found.length > 0 ? (
+              <View className="gap-1 pb-4">
+                <View className="flex-row items-center justify-between">
+                  <Text className="text-heading-sm">Pessoas</Text>
+                  {found.length > 3 && (
+                    <Pressable onPress={() => setKind('people')} hitSlop={8} accessibilityRole="button">
+                      <Text className="text-caption font-semibold text-accent-text">Ver todas</Text>
+                    </Pressable>
+                  )}
+                </View>
+                <PeopleList people={found.slice(0, 3)} onOpen={Keyboard.dismiss} />
+              </View>
+            ) : null
+          }
           ListEmptyComponent={
-            search.isLoading ? (
+            search.isLoading || people.isLoading ? (
               <View className="gap-3 pt-2">
                 {[0, 1, 2, 3].map((i) => (
                   <View key={i} className="flex-row gap-3">
@@ -112,7 +141,7 @@ export default function SearchScreen() {
               </View>
             ) : search.isError ? (
               <EmptyState icon="cloud-offline-outline" title="A busca falhou" description="Confira a conexão e tente de novo." />
-            ) : (
+            ) : found.length > 0 ? null : (
               <EmptyState icon="film-outline" title={`Nada para "${debounced}"`} description="Tente o título original ou menos palavras." />
             )
           }

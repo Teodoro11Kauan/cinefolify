@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Trash2 } from 'lucide-react';
 import { useDeleteUserTitle, useRatingCriteria, useUpsertUserTitle, type UserTitleRow } from '@cinefolify/core/hooks';
-import { parseCriteriaScores, sortCriteria, STATUS_LABEL, weightedScore, type CriterionScore, type ListStatus } from '@cinefolify/core/utils';
+import { parseCriteriaScores, sortCriteria, STATUS_LABEL, weightedScore, type CriterionScore, type ListStatus, type SeasonEpisodes } from '@cinefolify/core/utils';
 import { useToast } from '@cinefolify/ui';
 import { Dialog, ConfirmDialog } from '../Dialog';
 import { CriteriaPicker, RatingInput } from '../Rating';
@@ -22,6 +22,7 @@ export function ListDialog({
   titleId,
   titleName,
   entry,
+  airedEpisodes,
   defaultStatus = 'interested',
 }: {
   open: boolean;
@@ -30,6 +31,8 @@ export function ListDialog({
   titleId: number;
   titleName: string;
   entry: UserTitleRow | null;
+  /** Série: o que já saiu, para marcar tudo ao escolher Assistido */
+  airedEpisodes?: SeasonEpisodes[];
   defaultStatus?: ListStatus;
 }) {
   const { toast } = useToast();
@@ -63,6 +66,7 @@ export function ListDialog({
             }
           : {}),
         notes: notes.trim() || null,
+        airedEpisodes,
       },
       {
         onSuccess: () => {
@@ -98,7 +102,7 @@ export function ListDialog({
         size="lg"
         footer={
           <>
-            {entry && (
+            {entry?.id && (
               <Button variant="quiet" className="mr-auto text-error hover:text-error" icon={<Trash2 className="h-4 w-4" />} onClick={() => setConfirmRemove(true)}>
                 Remover
               </Button>
@@ -124,6 +128,9 @@ export function ListDialog({
                 { value: 'watched', label: 'Assistido' },
               ]}
             />
+            {status === 'watched' && entry?.status !== 'watched' && !!airedEpisodes?.length && (
+              <p className="text-caption text-fg-muted">Todos os episódios que já saíram ficam marcados como vistos.</p>
+            )}
           </Field>
 
           {showRating && (

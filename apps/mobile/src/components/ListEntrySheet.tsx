@@ -3,7 +3,7 @@ import { Alert, Pressable, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useDeleteUserTitle, useUpsertUserTitle, type UserTitleRow } from '@cinefolify/core/hooks';
-import { cn, parseCriteriaScores, weightedScore, type CriterionScore } from '@cinefolify/core/utils';
+import { cn, parseCriteriaScores, weightedScore, type CriterionScore, type SeasonEpisodes } from '@cinefolify/core/utils';
 import type { Json } from '@cinefolify/core/db.types';
 import { Button, Modal, RatingInput, Segmented, Text, useThemeColors, useToast } from '@cinefolify/ui';
 import { CriteriaRating } from './CriteriaRating';
@@ -28,6 +28,7 @@ export function ListEntrySheet({
   titleName,
   entry,
   isMovie,
+  airedEpisodes,
 }: {
   visible: boolean;
   onClose: () => void;
@@ -36,6 +37,8 @@ export function ListEntrySheet({
   titleName: string;
   entry: UserTitleRow | null | undefined;
   isMovie: boolean;
+  /** Série: o que já saiu, para marcar tudo ao escolher Assistido */
+  airedEpisodes?: SeasonEpisodes[];
 }) {
   const colors = useThemeColors();
   const { toast } = useToast();
@@ -57,7 +60,8 @@ export function ListEntrySheet({
     setMode(scores.length ? 'criteria' : 'single');
     setRating(entry?.rating_overall != null ? Number(entry.rating_overall) : null);
     setNotes(entry?.notes ?? '');
-  }, [visible, entry, isMovie]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visible, entry === undefined]);
 
   const finalRating = mode === 'criteria' ? weightedScore(criteria) : rating;
 
@@ -70,6 +74,7 @@ export function ListEntrySheet({
         rating_overall: finalRating,
         rating_criteria: (mode === 'criteria' && criteria.length ? criteria : null) as unknown as Json,
         notes: notes.trim() || null,
+        airedEpisodes,
       },
       {
         onSuccess: () => {
@@ -107,7 +112,7 @@ export function ListEntrySheet({
       description={titleName}
       footer={
         <>
-          {entry ? (
+          {entry?.id ? (
             <Button variant="ghost" onPress={confirmRemove} loading={remove.isPending} textClassName="text-error">
               Remover
             </Button>
@@ -139,7 +144,7 @@ export function ListEntrySheet({
                 <Ionicons name={s.icon} size={20} color={active ? colors['accent-text'] : colors['fg-muted']} />
                 <View className="flex-1">
                   <Text className={cn('text-body-md', active && 'font-semibold')}>{s.label}</Text>
-                  <Text className="text-caption text-fg-muted">{s.hint}</Text>
+                  <Text className="text-caption text-fg-muted">{s.value === 'watched' && airedEpisodes?.length ? 'Marca todos os episódios que já saíram' : s.hint}</Text>
                 </View>
                 {active && <Ionicons name="checkmark" size={20} color={colors['accent-text']} />}
               </Pressable>

@@ -164,7 +164,7 @@ function Sidebar({ onHelp }: { onHelp: () => void }) {
 
 function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   const rows: { keys: string[]; label: string }[] = [
-    { keys: ['/'], label: 'Buscar filmes e séries' },
+    { keys: ['/'], label: 'Buscar filmes, séries e pessoas' },
     ...Object.entries(GO_TO).map(([k, v]) => ({ keys: ['g', k], label: `Ir para ${v.label}` })),
     { keys: ['Ctrl', 'B'], label: 'Negrito no editor' },
     { keys: ['Ctrl', 'I'], label: 'Itálico no editor' },

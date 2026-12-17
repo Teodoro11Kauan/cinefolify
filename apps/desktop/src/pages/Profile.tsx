@@ -22,6 +22,7 @@ import { AvatarPicker } from '@/components/AvatarPicker';
 import { Dialog } from '@/components/Dialog';
 import { Page } from '@/components/layout';
 import { Poster, Submark, UserAvatar } from '@/components/media';
+import { FollowsDialog } from '@/components/people';
 import { ScoreBadge } from '@/components/Rating';
 import { VisibilityBadge } from '@/components/social';
 import { UsernameField, useUsernameCheck } from '@/components/UsernameField';
@@ -70,6 +71,7 @@ function ProfileView({ profile, isMe }: { profile: UserProfile; isMe: boolean })
   const [optimistic, setOptimistic] = useState<boolean | null>(null);
   const [tab, setTab] = useState<Tab>('reviews');
   const [editOpen, setEditOpen] = useState(false);
+  const [people, setPeople] = useState<'followers' | 'following' | null>(null);
   const name = displayNameOf(profile);
   const following = optimistic ?? !!follow.data;
 
@@ -144,14 +146,23 @@ function ProfileView({ profile, isMe }: { profile: UserProfile; isMe: boolean })
             {profile.bio ? <p className="whitespace-pre-wrap text-body-md text-fg">{profile.bio}</p> : isMe ? <p className="text-body-sm text-fg-muted">Sem bio ainda. Conte o que você gosta de ver.</p> : null}
             <dl className="flex flex-wrap gap-x-6 gap-y-3">
               {[
-                { label: 'seguidores', value: followerCount },
-                { label: 'seguindo', value: counts.data?.following ?? null },
-                { label: 'reviews', value: reviews.data?.length ?? null },
-                { label: 'teorias', value: theories.data?.length ?? null },
+                { label: 'seguidores', value: followerCount, open: () => setPeople('followers') },
+                { label: 'seguindo', value: counts.data?.following ?? null, open: () => setPeople('following') },
+                { label: 'reviews', value: reviews.data?.length ?? null, open: null },
+                { label: 'teorias', value: theories.data?.length ?? null, open: null },
               ].map((c) => (
-                <div key={c.label} className="flex items-baseline gap-1.5">
+                <div key={c.label} className="relative flex items-baseline gap-1.5">
                   <dd className="font-display text-heading-md font-bold tabular-nums text-fg">{c.value ?? '—'}</dd>
-                  <dt className="text-body-sm text-fg-muted">{c.label}</dt>
+                  <dt className="text-body-sm text-fg-muted">
+                    {c.open ? (
+                      // after:inset-0 estende o clique para o número
+                      <button type="button" onClick={c.open} className="underline-offset-4 after:absolute after:inset-0 hover:text-fg hover:underline">
+                        {c.label}
+                      </button>
+                    ) : (
+                      c.label
+                    )}
+                  </dt>
                 </div>
               ))}
             </dl>
@@ -182,6 +193,7 @@ function ProfileView({ profile, isMe }: { profile: UserProfile; isMe: boolean })
           </div>
         </div>
       </Page>
+      <FollowsDialog userId={profile.id} kind={people} onClose={() => setPeople(null)} />
 
       {isMe && <EditProfileDialog open={editOpen} onClose={() => setEditOpen(false)} profile={profile} />}
     </div>

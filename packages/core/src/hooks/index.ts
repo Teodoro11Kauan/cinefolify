@@ -3,7 +3,6 @@ import { useQuery, useInfiniteQuery, useQueryClient } from '@tanstack/react-quer
 import { supabase } from '@cinefolify/api/supabase-client';
 import { tmdb } from '@cinefolify/api/tmdb-client';
 import type { Json, Tables, TablesInsert, TablesUpdate } from '@cinefolify/core/db.types';
-import { countWatched, parseProgress, setEpisodes } from '@cinefolify/core/utils';
 import type { TMDBMovieDetails, TMDBTVDetails, TMDBSeasonDetails, TMDBEpisodeDetails } from '@cinefolify/api/tmdb-client';
 import { NIL_UUID, useSupabaseMutation, useSupabaseQuery, withUserLike } from './base';
 import { tmdbToTitleRow } from './titles';
@@ -382,85 +381,6 @@ export function useUpdateProgress() {
     },
     {
       onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: ['user-titles'] });
-      },
-    }
-  );
-}
-
-/**
- * Marca/desmarca episódios. Cria a linha em user_titles se o título ainda não
- * estiver na lista (status "watching"), e vira "watched" quando o total visto
- * alcança `totalEpisodes`. Atualiza a tela na hora e desfaz se o banco recusar.
- */
-export function useSetEpisodesWatched() {
-  const queryClient = useQueryClient();
-  type Vars = {
-    userId: string;
-    titleId: number;
-    season: number;
-    episodes: number[];
-    watched: boolean;
-    totalEpisodes?: number | null;
-  };
-  type Ctx = { key: readonly unknown[]; previous: UserTitleRow | null | undefined };
-  return useSupabaseMutation<UserTitleRow, Vars, Ctx>(
-    async ({ userId, titleId, season, episodes, watched, totalEpisodes }) => {
-      const key = ['user-title', userId, titleId] as const;
-      // Usa o valor otimista do cache (já com a marcação) como base.
-      // Cache vazio (undefined) não quer dizer "sem progresso": busca a linha
-      // no banco, senão o upsert apagaria o progresso salvo.
-      let current = queryClient.getQueryData<UserTitleRow | null>(key);
-      let optimisticApplied = current !== undefined && current !== null;
-      if (current === undefined) {
-        const { data, error } = await supabase
-          .from('user_titles')
-          .select('*')
-          .eq('user_id', userId)
-          .eq('title_id', titleId)
-          .maybeSingle();
-        if (error) throw error;
-        current = data;
-        optimisticApplied = false;
-      }
-      const progress = optimisticApplied
-        ? parseProgress(current!.progress)
-        : setEpisodes(parseProgress(current?.progress ?? null), season, episodes, watched);
-      const total = countWatched(progress);
-      const done = !!totalEpisodes && total >= totalEpisodes;
-      const status: UserTitleRow['status'] = done ? 'watched' : 'watching';
-      return supabase
-        .from('user_titles')
-        .upsert(
-          {
-            user_id: userId,
-            title_id: titleId,
-            status,
-            progress: progress as unknown as Json,
-            started_at: current?.started_at ?? new Date().toISOString(),
-            finished_at: done ? current?.finished_at ?? new Date().toISOString() : null,
-          },
-          { onConflict: 'user_id,title_id' }
-        )
-        .select()
-        .single();
-    },
-    {
-      onMutate: async ({ userId, titleId, season, episodes, watched }) => {
-        const key = ['user-title', userId, titleId] as const;
-        await queryClient.cancelQueries({ queryKey: key });
-        const previous = queryClient.getQueryData<UserTitleRow | null>(key);
-        if (previous) {
-          const next = setEpisodes(parseProgress(previous.progress), season, episodes, watched);
-          queryClient.setQueryData(key, { ...previous, progress: next as unknown as Json });
-        }
-        return { key, previous };
-      },
-      onError: (_e, _v, ctx) => {
-        if (ctx) queryClient.setQueryData(ctx.key, ctx.previous);
-      },
-      onSuccess: (row, _v, ctx) => {
-        if (ctx && row) queryClient.setQueryData(ctx.key, row);
         queryClient.invalidateQueries({ queryKey: ['user-titles'] });
       },
     }
@@ -1080,8 +1000,10 @@ export function useTMDBTVGenres() {
 export * from './social';
 export * from './content';
 export * from './spoiler';
+export * from './people';
 export * from './account';
 export * from './lists';
+export * from './watch';
 export * from './storage';
 
 // Re-export TMDB types and helpers

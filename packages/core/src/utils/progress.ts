@@ -59,6 +59,47 @@ export function setEpisodes(p: WatchProgress, season: number, episodes: number[]
   return next;
 }
 
+/** Episódios de uma temporada, pelos números do TMDB. */
+export interface SeasonEpisodes {
+  season: number;
+  episodes: number[];
+}
+
+/**
+ * Episódios que já saíram, sem especiais. `last` é o último exibido segundo o
+ * TMDB; sem ele, vale a data de estreia de cada temporada. Em animes a
+ * numeração pode ser corrida (a T2 começa no 62): dá para notar quando o número
+ * do último passa do tamanho da temporada dele.
+ */
+export function airedEpisodes(
+  seasons: { season_number: number; episode_count: number; air_date?: string | null }[],
+  last: { season_number: number; episode_number: number } | null | undefined,
+  now = new Date()
+): SeasonEpisodes[] {
+  const real = seasons.filter((s) => s.season_number > 0 && s.episode_count > 0).sort((a, b) => a.season_number - b.season_number);
+  const lastSeason = last ? real.find((s) => s.season_number === last.season_number) : undefined;
+  const running = !!last && !!lastSeason && last.episode_number > lastSeason.episode_count;
+  const today = now.toISOString().slice(0, 10);
+  const out: SeasonEpisodes[] = [];
+  let before = 0;
+  for (const s of real) {
+    const first = running ? before + 1 : 1;
+    before += s.episode_count;
+    let end = first + s.episode_count - 1;
+    if (last && lastSeason) {
+      if (s.season_number > last.season_number) break;
+      if (s === lastSeason) end = Math.min(end, last.episode_number);
+    } else if (!s.air_date || s.air_date > today) continue;
+    if (end >= first) out.push({ season: s.season_number, episodes: Array.from({ length: end - first + 1 }, (_, i) => first + i) });
+  }
+  return out;
+}
+
+/** Marca todos os episódios dados, sem tirar os que já estavam marcados. */
+export function markAllEpisodes(p: WatchProgress, seasons: SeasonEpisodes[], now = new Date()): WatchProgress {
+  return seasons.reduce((acc, s) => setEpisodes(acc, s.season, s.episodes, true, now), p);
+}
+
 /** Episódio mais adiantado marcado como visto (maior temporada, maior episódio). */
 export function furthestWatched(p: WatchProgress): { season: number; episode: number } | null {
   let best: { season: number; episode: number } | null = null;
